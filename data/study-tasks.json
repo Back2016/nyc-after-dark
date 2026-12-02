@@ -1,0 +1,102 @@
+{
+  "A": [
+    {
+      "id": "A1",
+      "prompt": "For 2025-01-01 through 2025-01-14, compare cells 4:12 and -1:29. Which has reports on more distinct nights? Enter the cell ID.",
+      "filter": {
+        "start": "2025-01-01",
+        "end": "2025-01-14",
+        "borough": "MANHATTAN",
+        "category": "ALL",
+        "width": 500
+      },
+      "cell": "4:12"
+    },
+    {
+      "id": "A2",
+      "prompt": "In cell 4:12, which evening has the highest report count in this interval? If tied, enter the latest date (YYYY-MM-DD).",
+      "filter": {
+        "start": "2025-01-01",
+        "end": "2025-01-14",
+        "borough": "MANHATTAN",
+        "category": "ALL",
+        "width": 500
+      },
+      "cell": "4:12"
+    },
+    {
+      "id": "A3",
+      "prompt": "In cell -1:29, apply the Noise - Residential category for this same interval. How many reports remain? Enter the total.",
+      "filter": {
+        "start": "2025-01-01",
+        "end": "2025-01-14",
+        "borough": "MANHATTAN",
+        "category": "ALL",
+        "width": 500
+      },
+      "cell": "-1:29"
+    },
+    {
+      "id": "A4",
+      "prompt": "A map area has no retained reports under the current filters. Does that establish quiet conditions? Explain briefly.",
+      "filter": {
+        "start": "2025-01-01",
+        "end": "2025-01-14",
+        "borough": "MANHATTAN",
+        "category": "ALL",
+        "width": 500
+      },
+      "cell": ""
+    }
+  ],
+  "B": [
+    {
+      "id": "B1",
+      "prompt": "For 2025-06-01 through 2025-06-14, compare cells 2:-7 and 0:-1. Which has reports on more distinct nights? Enter the cell ID.",
+      "filter": {
+        "start": "2025-06-01",
+        "end": "2025-06-14",
+        "borough": "MANHATTAN",
+        "category": "ALL",
+        "width": 500
+      },
+      "cell": "2:-7"
+    },
+    {
+      "id": "B2",
+      "prompt": "In cell 2:-7, which evening has the highest report count in this interval? If tied, enter the latest date (YYYY-MM-DD).",
+      "filter": {
+        "start": "2025-06-01",
+        "end": "2025-06-14",
+        "borough": "MANHATTAN",
+        "category": "ALL",
+        "width": 500
+      },
+      "cell": "2:-7"
+    },
+    {
+      "id": "B3",
+      "prompt": "In cell 0:-1, apply the Noise - Residential category for this same interval. How many reports remain? Enter the total.",
+      "filter": {
+        "start": "2025-06-01",
+        "end": "2025-06-14",
+        "borough": "MANHATTAN",
+        "category": "ALL",
+        "width": 500
+      },
+      "cell": "0:-1"
+    },
+    {
+      "id": "B4",
+      "prompt": "A map area has no retained reports under the current filters. Does that establish quiet conditions? Explain briefly.",
+      "filter": {
+        "start": "2025-06-01",
+        "end": "2025-06-14",
+        "borough": "MANHATTAN",
+        "category": "ALL",
+        "width": 500
+      },
+      "cell": ""
+    }
+  ]
+}

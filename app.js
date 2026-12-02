@@ -1,0 +1,203 @@
+/* NYC After Dark. D3 views; aggregation runs in a web worker. */
+'use strict';
+const $=id=>document.getElementById(id), fmt=d3.format(','), pct=d3.format('.1%');
+const params=new URLSearchParams(location.search), baseline=params.get('mode')==='baseline';
+document.documentElement.dataset.mode=baseline?'baseline':'dashboard';
+let pendingCell=params.get('cell')||'';
+const worker=new Worker('worker.js');
+let meta,view,selected='',request=0,mapTransform=d3.zoomIdentity,syncing=false;
+let renderTimer,viewMs=0;
+const tooltip=$('tooltip');
+const filter=()=>({start:$('start').value,end:$('end').value,borough:$('borough').value,category:$('category').value,width:+$('width').value});
+function status(text,error=false){$('status').textContent=text;$('status').className=error?'error':'';}
+function showTip(event,text){tooltip.textContent=text;tooltip.hidden=false;tooltip.style.left=Math.min(event.clientX+14,innerWidth-300)+'px';tooltip.style.top=Math.min(event.clientY+14,innerHeight-115)+'px';}
+function hideTip(){tooltip.hidden=true;}
+function tipCell(c){if(baseline)return `Cell ${c.id}: ${fmt(c.reports)} reports. Inspect the nightly table for individual dates.`;return `Cell ${c.id}: ${fmt(c.reports)} reports on ${c.nights} of ${view.window_nights} nights (${pct(c.recurrence)}). Busiest night: ${c.peak_night}, ${c.peak} reports (${pct(c.peak_share)} of this cell's total).`;}
+function update(){
+  const f=filter();
+  if(f.start>f.end||f.start<'2025-01-01'||f.end>'2025-12-31'||!f.start||!f.end){status('Choose a valid evening-date range within 2025.',true);return;}
+  $('apply').disabled=true;status('Updating linked views…');
+  worker.postMessage({type:'filter',filter:f,id:++request});
+}
+worker.onmessage=({data})=>{
+  if(data.type==='ready'){
+    meta=data.meta;
+    for(const cat of meta.categories){const opt=new Option(cat,cat);$('category').add(opt);}
+    const a=meta.audit;
+    $('audit').textContent=`Snapshot: ${fmt(a.source_rows)} source rows; ${fmt(a.retained_rows)} nighttime rows retained. Retrieved ${meta.provenance.retrieved_at_utc.slice(0,10)}.`;
+    for(const id of ['borough','category','width','start','end']){const value=params.get(id);if(value){const el=$(id);if(el.tagName==='SELECT'){if([...el.options].some(o=>o.value===value))el.value=value;}else if(/^2025-\d{2}-\d{2}$/.test(value))el.value=value;}}
+    if(baseline){$('map-heading').textContent='Report volume';$('nightly-details').open=true;$('walkthrough').hidden=true;}
+    update();
+  }else if(data.type==='view'&&data.id===request){
+    const old=view;
+    view=data.view;viewMs=data.ms;
+    if(old&&(old.borough!==view.borough||old.width!==view.width)){mapTransform=d3.zoomIdentity;selected='';}
+    if(pendingCell){selected=pendingCell;pendingCell='';}
+    if(!view.cells.some(c=>c.id===selected))selected='';
+    render();$('apply').disabled=false;
+    status(`${fmt(view.total)} retained reports · ${view.start} through ${view.end} evening dates · 2025 snapshot`);
+    window.__afterDark={view,meta,filter:filter(),aggregationMs:viewMs};
+  }else if(data.type==='error'){
+    $('apply').disabled=false;status(data.message+' Serve this folder over HTTP in a current browser.',true);
+  }
+};
+worker.onerror=()=>status('The data worker failed to load. Serve the dist folder over HTTP, not file://.',true);
+worker.postMessage({type:'load'});
+$('filters').addEventListener('submit',e=>{e.preventDefault();update();});
+$('reset').onclick=()=>{HTMLFormElement.prototype.reset.call($('filters'));$('scale').value='linear';$('sort').value='reports';selected='';mapTransform=d3.zoomIdentity;update();};
+$('clear').onclick=()=>choose('');
+$('cell-select').onchange=e=>choose(e.target.value);
+$('sort').onchange=renderTable;
+$('scale').onchange=()=>{renderMaps();renderScatter();};
+$('map-reset').onclick=()=>{mapTransform=d3.zoomIdentity;renderMaps();};
+$('export').onclick=()=>{
+  if(!view)return;
+  const rows=view.cells.map(c=>({cell:c.id,first_evening:view.start,last_evening:view.end,borough:view.borough,category:view.category,cell_width_m:view.width,reports:c.reports,reporting_nights:c.nights,window_nights:view.window_nights,recurrence_fraction:c.recurrence,busiest_night:c.peak_night,busiest_night_reports:c.peak,busiest_night_share:c.peak_share}));
+  const blob=new Blob([d3.csvFormat(rows)],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='after-dark-cell-summary.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+function choose(id){selected=id;renderSelection();renderTimeline();renderHeatmap();renderScatter();renderTable();d3.selectAll('.cell').classed('selected',d=>d.id===selected);renderExactData();window.__afterDark.selected=selected;}
+function render(){
+  renderWidthComparison();
+  $('count').textContent=fmt(view.total);$('active').textContent=`${view.active_nights} / ${view.window_nights}`;$('cell-count').textContent=fmt(view.cells.length);
+  const select=$('cell-select');select.replaceChildren(new Option('Entire filtered area',''));
+  for(const c of view.cells)select.add(new Option(`${c.id} · ${fmt(c.reports)} reports${baseline?'':' · '+c.nights+' nights'}`,c.id));
+  renderMaps();renderSelection();renderTimeline();renderHeatmap();renderScatter();renderTable();renderExactData();
+}
+function renderWidthComparison(){
+  const body=$('width-comparison');body.replaceChildren();
+  $('width-scope').textContent=`${view.borough==='ALL'?'All NYC':view.borough} · ${view.category==='ALL'?'All noise categories':view.category} · ${view.start} to ${view.end} · ${view.window_nights} calendar nights`;
+  for(const row of view.width_comparison){
+    const tr=document.createElement('tr');
+    const th=document.createElement('th');th.scope='row';
+    const button=document.createElement('button');button.type='button';button.className='secondary';
+    button.textContent=fmt(row.width)+' m';button.setAttribute('aria-label',`Show ${row.width} meter cells on the maps`);
+    button.setAttribute('aria-pressed',String(row.width===+view.width));
+    button.onclick=()=>{for(const k of ['start','end','borough','category'])$(k).value=view[k];$('width').value=row.width;update();};
+    th.append(button);tr.append(th);
+    for(const value of [fmt(row.total),fmt(row.cells),row.median_nights===null?'No active cells':fmt(row.median_nights)]){const td=document.createElement('td');td.textContent=value;tr.append(td);}
+    body.append(tr);
+  }
+}
+function renderSelection(){
+  $('cell-select').value=selected;
+  const c=view.cells.find(c=>c.id===selected);
+  $('selection-text').replaceChildren();
+  if(c){const strong=document.createElement('strong');strong.textContent=`Cell ${c.id} `;$('selection-text').append(strong,baseline?`${fmt(c.reports)} reports. See individual evenings in the nightly table.`:`${fmt(c.reports)} reports on ${c.nights} of ${view.window_nights} nights (${pct(c.recurrence)}). Busiest night accounts for ${pct(c.peak_share)}.`);}
+  else $('selection-text').textContent=view.total?'Showing the entire filtered area. Select a cell to inspect its recurrence and timing.':'No retained reports match these filters. Change the category, borough, or date range.';
+}
+function legend(id,color,max,unit,log=false){
+  const container=$(id);container.replaceChildren();
+  const low=document.createElement('span');low.textContent='0';
+  const gradient=document.createElement('span');gradient.className='gradient';gradient.style.background=`linear-gradient(to right,${d3.range(11).map(i=>color(log?Math.expm1(i/10*Math.log1p(max)):i/10*max)).join(',')})`;
+  const high=document.createElement('span');high.textContent=`${max>=10?fmt(Math.round(max)):d3.format('.2f')(max)} ${unit}${log?' (log1p)':''}`;
+  container.append(low,gradient,high);
+}
+function renderMaps(){
+  if(!view)return;
+  const W=$('volume-map').clientWidth||600,H=innerWidth<=600?480:520,margin=25;
+  let bounds;
+  if(view.cells.length){
+    const xs=view.cells.map(c=>c.x),ys=view.cells.map(c=>c.y);
+    bounds=[d3.min(xs)-1300,d3.max(xs)+1300,d3.min(ys)-1300,d3.max(ys)+1300];
+
+  }else bounds=[-6000,8000,-6000,15000];
+  const [xmin,xmax,ymin,ymax]=bounds,k=Math.min((W-margin*2)/(xmax-xmin),(H-margin*2)/(ymax-ymin));
+  const px=x=>W/2+(x-(xmin+xmax)/2)*k,py=y=>H/2-(y-(ymin+ymax)/2)*k;
+  const linear=$('scale').value==='linear',maxReports=d3.max(view.cells,c=>c.reports)||1,maxNights=d3.max(view.cells,c=>c.nights)||1;
+  const colors=[linear?d3.scaleSequential(d3.interpolateYlOrBr).domain([0,maxReports]):d3.scaleSequential(t=>d3.interpolateYlOrBr(t)).domain([0,Math.log1p(maxReports)]),d3.scaleSequential(d3.interpolateBlues).domain([0,maxNights])];
+  const colorVolume=n=>colors[0](linear?n:Math.log1p(n));
+  legend('volume-legend',colorVolume,maxReports,'reports',!linear);legend('nights-legend',colors[1],maxNights,'nights');
+  const svgs=[];
+  ['volume-map','nights-map'].forEach((id,index)=>{
+    const svg=d3.select('#'+id).attr('viewBox',`0 0 ${W} ${H}`);svg.selectAll('*').remove();svgs.push(svg);
+    const clip=id+'-clip';svg.append('defs').append('clipPath').attr('id',clip).append('rect').attr('width',W).attr('height',H);
+    const world=svg.append('g').attr('clip-path',`url(#${clip})`).append('g').attr('class','world').attr('transform',mapTransform);
+    for(const shape of meta.boundaries){
+      const path=shape.rings.map(r=>'M'+r.map(([x,y])=>`${px(x)},${py(y)}`).join('L')+'Z').join('');
+      world.append('path').attr('d',path).attr('fill','#f4f3ec').attr('fill-rule','evenodd').attr('stroke','#a3b2b6').attr('stroke-width',.65).attr('vector-effect','non-scaling-stroke');
+    }
+    const radius=view.width/Math.sqrt(3);
+    world.selectAll('.cell').data(view.cells).join('path').attr('class',c=>'cell'+(c.id===selected?' selected':''))
+      .attr('d',c=>'M'+d3.range(6).map(i=>{const a=(60*i-30)*Math.PI/180;return `${px(c.x+radius*Math.cos(a))},${py(c.y+radius*Math.sin(a))}`;}).join('L')+'Z')
+      .attr('fill',c=>index?colors[1](c.nights):colorVolume(c.reports))
+      .on('mousemove',(e,c)=>showTip(e,tipCell(c))).on('mouseleave',hideTip).on('click',(e,c)=>{if(!e.defaultPrevented)choose(c.id);})
+      .append('title').text(tipCell);
+    const labels=[['MANHATTAN',-73.966,40.802],['BROOKLYN',-73.95,40.65],['QUEENS',-73.81,40.74],['BRONX',-73.87,40.86],['STATEN ISLAND',-74.15,40.58]];
+    for(const [text,lon,lat] of labels){const x=(lon+74)*111320*Math.cos(40.75*Math.PI/180),y=(lat-40.75)*111320;
+      if(x>xmin&&x<xmax&&y>ymin&&y<ymax)world.append('text').attr('x',px(x)).attr('y',py(y)).attr('text-anchor','middle').attr('paint-order','stroke').attr('stroke','#f7f6f1').attr('stroke-width',3).attr('font-weight',700).style('font-size','12px').text(text);
+    }
+    const bar=1000*k;
+    world.append('path').attr('d',`M${px(xmin+700)},${py(ymin+400)}h${bar}`).attr('stroke','#172e3b').attr('stroke-width',2);
+    world.append('text').attr('x',px(xmin+700)).attr('y',py(ymin+400)-6).text('1 km');
+    svg.append('text').attr('x',W-25).attr('y',22).attr('font-weight',700).text('N ↑');
+    if(!view.total)svg.append('text').attr('class','empty-label').attr('x',W/2).attr('y',H/2).attr('text-anchor','middle').text('No retained reports');
+  });
+  const zoom=d3.zoom().scaleExtent([1,12]).on('zoom',event=>{
+    if(syncing)return;syncing=true;mapTransform=event.transform;
+    for(const svg of svgs){svg.select('.world').attr('transform',mapTransform);svg.property('__zoom',mapTransform);}
+    syncing=false;
+  });
+  svgs.forEach(svg=>svg.call(zoom).call(zoom.transform,mapTransform).on('dblclick.zoom',null));
+}
+function chart(id,height=240){const width=$(id).clientWidth||600;const svg=d3.select('#'+id).attr('viewBox',`0 0 ${width} ${height}`);svg.selectAll('*').remove();return{svg,width,height};}
+const focus=()=>view.cells.find(c=>c.id===selected)||view;
+function renderTimeline(){
+  const {svg,width:W,height:H}=chart('timeline'),m={left:44,right:16,top:12,bottom:37},c=focus();
+  const data=view.days.map((day,i)=>({date:d3.utcParse('%Y-%m-%d')(day),day,value:c.daily[i]}));
+  const start=data[0].date,end=d3.utcDay.offset(data.at(-1).date,1);
+  const x=d3.scaleUtc().domain([start,end]).range([m.left,W-m.right]),y=d3.scaleLinear().domain([0,d3.max(c.daily)||1]).nice().range([H-m.bottom,m.top]);
+  svg.append('g').attr('transform',`translate(0,${H-m.bottom})`).call(d3.axisBottom(x).ticks(Math.max(2,Math.floor(W/100))).tickFormat(d=>d3.utcFormat('%b %d')(d)+(d.getUTCFullYear()!==2025?' ’'+String(d.getUTCFullYear()).slice(2):'')));
+  svg.append('g').attr('transform',`translate(${m.left},0)`).call(d3.axisLeft(y).ticks(4).tickFormat(d3.format('~s')));
+  svg.append('text').attr('x',m.left).attr('y',10).text('Reports');
+  svg.selectAll('.night-bar').data(data).join('rect').attr('class','night-bar').attr('x',d=>x(d.date)).attr('y',d=>y(d.value)).attr('width',Math.max(.5,(W-m.left-m.right)/data.length-.2)).attr('height',d=>H-m.bottom-y(d.value)).attr('fill','#177b88');
+  const brush=d3.brushX().extent([[m.left,m.top],[W-m.right,H-m.bottom]]).on('end',event=>{
+    if(!event.sourceEvent||!event.selection)return;
+    const [a,b]=event.selection;if(b-a<3)return;
+    const lo=Math.max(0,Math.min(data.length-1,Math.floor((a-m.left)/(W-m.left-m.right)*data.length)));
+    const hi=Math.max(lo,Math.min(data.length-1,Math.ceil((b-m.left)/(W-m.left-m.right)*data.length)-1));
+    $('start').value=view.days[lo];$('end').value=view.days[hi];update();
+  });
+  svg.append('g').attr('class','brush').call(brush).on('mousemove',e=>{const xx=d3.pointer(e)[0],i=Math.max(0,Math.min(data.length-1,Math.floor((xx-m.left)/(W-m.left-m.right)*data.length)));showTip(e,`${data[i].day} evening: ${fmt(data[i].value)} reports${selected?' in cell '+selected:' across the filtered area'}. Drag to filter dates.`);}).on('mouseleave',hideTip);
+  const max=d3.max(c.daily)||0,peak=view.days[c.daily.lastIndexOf(max)];
+  $('peak-note').textContent=max?`${selected?'Selected cell':'Entire filtered area'} · Busiest night: ${peak}, ${fmt(max)} reports (${pct(max/(c.reports||view.total))} of total).`:'No retained reports in the selected period.';
+}
+function renderHeatmap(){
+  const {svg,width:W}=chart('heatmap'),c=focus(),m={left:43,right:6,top:8,bottom:30};
+  const weekdays=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],hours=['18','19','20','21','22','23','00','01','02','03','04','05'];
+  const values=c.hours.map((n,i)=>({w:Math.floor(i/12),h:i%12,n,value:view.weekdays[Math.floor(i/12)]?n/view.weekdays[Math.floor(i/12)]:null}));
+  const x=d3.scaleBand().domain(d3.range(12)).range([m.left,W-m.right]).padding(.06),y=d3.scaleBand().domain(d3.range(7)).range([m.top,206]).padding(.07);
+  const max=d3.max(values,d=>d.value)||1,color=d3.scaleSequential(d3.interpolatePuBuGn).domain([0,max]);
+  svg.append('g').attr('transform','translate(0,210)').call(d3.axisBottom(x).tickFormat(i=>hours[i]).tickSize(0));
+  svg.append('g').attr('transform',`translate(${m.left-5},0)`).call(d3.axisLeft(y).tickFormat(i=>weekdays[i]).tickSize(0));svg.selectAll('.domain').remove();
+  svg.selectAll('.hour').data(values).join('rect').attr('class','hour').attr('x',d=>x(d.h)).attr('y',d=>y(d.w)).attr('width',x.bandwidth()).attr('height',y.bandwidth()).attr('fill',d=>d.value===null?'#b9c0c3':color(d.value)).on('mousemove',(e,d)=>showTip(e,`${weekdays[d.w]} evening, ${hours[d.h]}:00 clock hour: ${d.n} reports across ${view.weekdays[d.w]} matching evening dates. ${d.value===null?'No matching dates':d3.format('.2f')(d.value)+' reports per matching date'}.`)).on('mouseleave',hideTip).append('title').text(d=>`${weekdays[d.w]} ${hours[d.h]}h: ${d.n} reports; ${d.value===null?'unavailable':d3.format('.2f')(d.value)+' per matching date'}`);
+  svg.append('text').attr('x',W/2).attr('y',239).attr('text-anchor','middle').text('Local clock hour (18:00–05:59)');
+  legend('hour-legend',color,max,'reports / matching evening');
+}
+function renderScatter(){
+  const {svg,width:W,height:H}=chart('scatter'),m={left:49,right:20,top:20,bottom:42},log=$('scale').value==='log';
+  const x=(log?d3.scaleSymlog():d3.scaleLinear()).domain([0,d3.max(view.cells,c=>c.reports)||1]).nice().range([m.left,W-m.right]);
+  const y=d3.scaleLinear().domain([0,view.window_nights]).range([H-m.bottom,m.top]);
+  svg.append('g').attr('transform',`translate(0,${H-m.bottom})`).call(d3.axisBottom(x).ticks(5).tickFormat(d3.format('~s')));
+  svg.append('g').attr('transform',`translate(${m.left},0)`).call(d3.axisLeft(y).ticks(Math.min(5,view.window_nights)).tickFormat(d3.format('d')));
+  svg.append('text').attr('x',m.left).attr('y',12).text('Distinct reporting nights');
+  svg.append('text').attr('x',W/2).attr('y',H-2).attr('text-anchor','middle').text('Reports'+(log?' (symlog scale)':''));
+  svg.selectAll('.point').data(view.cells).join('circle').attr('class','point').attr('cx',c=>x(c.reports)).attr('cy',c=>y(c.nights)).attr('r',3.6).attr('fill',c=>c.id===selected?'#ba5d22':'#177b88').attr('fill-opacity',c=>c.id===selected?1:.5).attr('stroke',c=>c.id===selected?'#172e3b':'none').attr('stroke-width',2).style('cursor','pointer').on('mousemove',(e,c)=>showTip(e,tipCell(c))).on('mouseleave',hideTip).on('click',(e,c)=>choose(c.id));
+  if(!view.total)svg.append('text').attr('x',W/2).attr('y',H/2).attr('text-anchor','middle').text('No retained reports');
+}
+function renderTable(){
+  if(!view)return;const sort=$('sort').value,rows=[...view.cells].sort((a,b)=>b[sort]-a[sort]||b.reports-a.reports).slice(0,10),body=$('ranking');body.replaceChildren();
+  for(const c of rows){const row=document.createElement('tr');row.className=c.id===selected?'selected':'';const name=document.createElement('td'),button=document.createElement('button');button.textContent=c.id;button.setAttribute('aria-label','Inspect cell '+c.id);button.onclick=()=>choose(c.id);name.append(button);row.append(name);for(const value of [fmt(c.reports),`${c.nights} / ${view.window_nights}`,pct(c.peak_share)]){const td=document.createElement('td');td.textContent=value;row.append(td);}body.append(row);}
+  if(!rows.length){const row=body.insertRow();const td=row.insertCell();td.colSpan=4;td.textContent='No retained reports match these filters.';}
+}
+window.addEventListener('resize',()=>{clearTimeout(renderTimer);renderTimer=setTimeout(()=>{if(view)render();},150);});
+
+// Exact tables give keyboard and assistive-technology users the plotted values.
+function renderExactData(){
+  const c=focus(), body=$('daily-table');body.replaceChildren();
+  $('nightly-caption').textContent=(selected?'Cell '+selected:'Entire filtered area')+' · '+view.start+' to '+view.end;
+  view.days.forEach((day,i)=>{const row=body.insertRow();row.insertCell().textContent=day;row.insertCell().textContent=fmt(c.daily[i]);});
+  const hours=$('hours-table');hours.replaceChildren();
+  c.hours.forEach((n,i)=>{const w=Math.floor(i/12),den=view.weekdays[w],row=hours.insertRow();for(const value of [['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][w],String((i%12+18)%24).padStart(2,'0')+':00',fmt(n),den,den?d3.format('.3f')(n/den):'—'])row.insertCell().textContent=value;});
+}
+$('daily-export').onclick=()=>{if(!view)return;const c=focus(),rows=view.days.map((day,i)=>({evening_date:day,reports:c.daily[i],cell:selected||'ALL',borough:view.borough,category:view.category,cell_width_m:view.width}));const url=URL.createObjectURL(new Blob([d3.csvFormat(rows)],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='nyc-after-dark-nightly.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+for(const [id,cell] of [['example-a','3:-8'],['example-b','1:0']])$(id).onclick=()=>{HTMLFormElement.prototype.reset.call($('filters'));pendingCell=cell;$('scale').value='linear';mapTransform=d3.zoomIdentity;update();};

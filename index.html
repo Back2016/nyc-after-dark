@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore the volume and recurrence of NYC nighttime noise reports with linked D3 maps and temporal views.">
+  <title>NYC After Dark</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="vendor/d3.v7.min.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#maps">Skip to visualizations</a>
+<header><div class="masthead"><a class="wordmark" href="index.html">NYC / AFTER DARK</a><nav aria-label="Page sections"><a href="#maps">Explore</a><a href="#methods">Method</a><a href="study.html">Study kit</a><span>2025 SNAPSHOT</span></nav></div>
+  <div class="intro"><div><p class="eyebrow">NEW YORK CITY AFTER DARK</p><h1>Recurring reports,<br>or a single busy night?</h1></div>
+  <p class="lede">Explore where nighttime noise reports accumulate and how often they return. Select an area to see the nights behind the count.</p></div>
+  <p class="scope"><strong>Reports are not measured sound.</strong> NYC311 requests describe reporting activity, not sound levels, unique incidents, or affected residents. <a href="data-coverage.html">Source and coverage</a></p>
+</header>
+<main>
+
+<form id="filters" class="filters" aria-label="Filter noise reports">
+  <label>Borough<select id="borough"><option value="MANHATTAN">Manhattan</option><option value="ALL">All NYC</option><option value="BRONX">Bronx</option><option value="BROOKLYN">Brooklyn</option><option value="QUEENS">Queens</option><option value="STATEN ISLAND">Staten Island</option></select></label>
+  <label>Noise category<select id="category"><option value="ALL">All noise categories</option></select></label>
+  <label>First evening<input id="start" type="date" value="2025-01-01" min="2025-01-01" max="2025-12-31" required></label>
+  <label>Last evening<input id="end" type="date" value="2025-12-31" min="2025-01-01" max="2025-12-31" required></label>
+  <label>Cell width<select id="width"><option value="250">250 m</option><option value="500" selected>500 m</option><option value="1000">1,000 m</option></select></label>
+  <button type="submit" id="apply">Apply filters</button><button type="button" class="secondary" id="reset">Reset</button>
+</form>
+<div id="status" role="status" aria-live="polite">Loading the bundled data snapshot…</div>
+<section class="summary" aria-label="Filtered totals"><div><strong id="count">—</strong><span>retained reports</span></div><div class="recurrence-summary"><strong id="active">—</strong><span>nights with reports anywhere in scope</span></div><div><strong id="cell-count">—</strong><span>cells with reports</span></div><p>Each night runs <b>6 p.m. to 6 a.m.</b><br>After midnight belongs to the previous evening.</p></section>
+<section class="walkthrough" id="walkthrough" aria-label="Guided example"><div><strong>A count alone misses the pattern.</strong><p>Try two Manhattan cells with similar totals and different reporting nights.</p></div><button type="button" id="example-a">Cell A · 905 reports / 126 nights</button><button type="button" id="example-b">Cell B · 851 reports / 361 nights</button></section>
+<section id="maps" aria-labelledby="map-heading">
+  <div class="section-heading"><div><p class="eyebrow">COMPARE THE SAME AREAS</p><h2 id="map-heading">Volume and recurrence</h2></div><div class="actions"><label class="compact">Map scale<select id="scale"><option value="linear">Linear</option><option value="log">Logarithmic volume</option></select></label><button id="map-reset" class="secondary">Reset map view</button></div></div>
+  <p class="interpretation"><strong>Reports are not measured sound.</strong> A cell with no retained reports is not evidence of quiet conditions.</p>
+  <p class="hint">Click a hexagon to link all views. Scroll to zoom; drag to pan. The maps share geography. Read each legend in its own units.</p>
+  <div class="map-grid"><article><h3>A. Total reports</h3><div id="volume-legend" class="legend"></div><svg id="volume-map" class="map" role="img" aria-label="Map of report counts by hexagonal cell"></svg></article><article class="recurrence-map"><h3>B. Distinct reporting nights</h3><div id="nights-legend" class="legend"></div><svg id="nights-map" class="map" role="img" aria-label="Map of distinct reporting nights by hexagonal cell"></svg></article></div>
+  <p class="caption">Pale land has no retained reports for these filters, or lies outside the selected borough. Grid cells may cross coastlines and administrative borders. Color domains recalculate after filtering.</p>
+</section>
+<section id="sensitivity" aria-labelledby="sensitivity-heading">
+  <p class="eyebrow">CHECK ALL THREE CELL SIZES</p><h2 id="sensitivity-heading">Does aggregation change the pattern?</h2>
+  <p id="width-scope" class="hint"></p>
+  <p class="width-scroll-hint">Scroll the table sideways to see every metric.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Cell-width comparison; scroll horizontally on narrow screens"><table><caption>Same reports and filters at each width. Select a width to update the maps.</caption><thead><tr><th scope="col">Cell width</th><th scope="col">Reports</th><th scope="col">Active cells</th><th scope="col">Median reporting nights per active cell</th></tr></thead><tbody id="width-comparison"></tbody></table></div>
+  <p class="hint">Larger cells combine more locations. Medians summarize different spatial units, not a change in sound or time. Empty cells are excluded from these medians.</p>
+  <p class="interpretation"><strong>Example A/B is specific to the 500 m grid.</strong> Its ordering is not established across widths; a tested origin shift reverses it. Cell IDs and footprints change with width, so changing width clears the selection.</p>
+</section>
+<section class="selection" aria-label="Selected cell">
+  <label>Inspect a cell<select id="cell-select"><option value="">Entire filtered area</option></select></label>
+  <div id="selection-text" aria-live="polite">Select a mapped cell, a point below, or use this keyboard-accessible list.</div><button id="clear" class="secondary">Clear selection</button>
+</section>
+<section class="detail-grid"><article><p class="eyebrow">CHECK THE DISTRIBUTION</p><h2>Nightly reporting</h2><p class="hint">Brush a date range to update every view. A zero bar means no retained reports in this snapshot.</p><svg id="timeline" role="img" aria-label="Daily report counts for each evening date"></svg><p id="peak-note" class="caption"></p></article>
+<article><p class="eyebrow">FIND REPEATED TIMING</p><h2>When reports arrive</h2><p class="hint">Reports per occurrence of each evening weekday. Weekdays refer to the evening date.</p><svg id="heatmap" role="img" aria-label="Hour by evening weekday heatmap"></svg><div id="hour-legend" class="legend"></div></article></section>
+<section class="detail-grid bottom"><article><p class="eyebrow">COMPARE CELLS</p><h2>More reports ≠ more nights</h2><p class="hint">Each point is a cell. Click to inspect it. Point size is constant.</p><svg id="scatter" role="img" aria-label="Scatterplot of report counts and distinct reporting nights"></svg></article>
+<article><div class="section-heading"><div><p class="eyebrow">EXACT VALUES</p><h2>Cell comparison</h2></div><button id="export" class="secondary">Download CSV</button></div>
+<label class="compact">Rank cells by<select id="sort"><option value="reports">Most reports</option><option value="nights">Most reporting nights</option><option value="peak_share">Highest busiest-night share</option></select></label>
+<div class="table-wrap"><table><caption>Top 10 cells in the filtered area. Select any row to inspect.</caption><thead><tr><th scope="col">Cell</th><th scope="col">Reports</th><th scope="col">Nights</th><th scope="col">Busiest-night share</th></tr></thead><tbody id="ranking"></tbody></table></div></article></section>
+<section class="accessible-data" aria-label="Exact temporal data">
+<details id="nightly-details"><summary>Nightly data table</summary><p id="nightly-caption" class="hint"></p><button id="daily-export" type="button" class="secondary">Download nightly CSV</button><div class="table-wrap daily-scroll" tabindex="0" role="region" aria-label="Scrollable nightly table"><table><caption>All selected evening dates, including zero-report evenings.</caption><thead><tr><th scope="col">Evening date</th><th scope="col">Reports</th></tr></thead><tbody id="daily-table"></tbody></table></div></details>
+<details id="hours-details"><summary>Hour and weekday data table</summary><div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable hour table"><table><caption>Exact values underlying the heatmap. A dash means no matching evening dates.</caption><thead><tr><th scope="col">Evening weekday</th><th scope="col">Clock hour</th><th scope="col">Reports</th><th scope="col">Matching evenings</th><th scope="col">Reports / evening</th></tr></thead><tbody id="hours-table"></tbody></table></div></details>
+</section>
+<details id="methods"><summary>Data, definitions and limitations</summary><div class="methods-body">
+<p><b>Volume</b> counts retained service requests. <b>Recurrence</b> counts distinct evening dates with at least one retained request. The <b>busiest-night share</b> divides the largest nightly count by the cell's total. Each selected calendar night contributes to the denominator, including nights with no reports.</p>
+<p><b>Source:</b> <a href="https://data.cityofnewyork.us/d/erm2-nwe9">NYC Open Data, dataset erm2-nwe9</a>. Category names beginning with “Noise” are included. The snapshot includes all boroughs. Duplicate keys, invalid coordinates, out-of-bounds coordinates, and unknown boroughs are excluded. Exact request addresses and coordinates do not appear in the dashboard. <span id="audit"></span></p>
+<p><b>Coverage:</b> Download completeness is checked against the source query count. Completeness of public reporting and the reporting system is unknown. An empty cell is not evidence of quiet conditions. Local wall-clock timestamps retain daylight-saving ambiguity; heatmap values describe reporting clock hours.</p>
+<p><b>Spatial method:</b> A local equirectangular projection around 40.75°N, 74°W supports identical hexagons across both maps. Cell width is measured across opposite sides. Changing cell size or grid origin can change rankings. Four tested grid origins reversed the example cells’ order once; these are cell-specific patterns, not stable neighborhood rankings. Boundary sources: NYC Department of City Planning.</p>
+<p><b>Interpretation:</b> Repeated reports can come from the same person or event. Counts depend on reporting access and willingness. These views do not estimate exposure, affected residents, or causal mechanisms. User-study results are not yet available. <a href="study.html">Exploratory evaluation kit</a>.</p>
+</div></details>
+</main><footer>Yinkui Yu · NYU Information Visualization · Fall 2026<span>D3.js + reproducible Python preparation</span></footer>
+<div id="tooltip" role="tooltip" hidden></div>
+</body></html>
