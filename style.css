@@ -16,3 +16,13 @@ html[data-mode=baseline] .recurrence-map,html[data-mode=baseline] .recurrence-su
 html[data-mode="baseline"] #sensitivity{display:none}
 #sensitivity button{white-space:nowrap}.width-scroll-hint{display:none}
 @media(max-width:600px){.width-scroll-hint{display:block;font-size:14px}}
+/* Reviewer revision: position is the primary comparison; geography shows one metric. */
+#comparison{margin-top:26px;padding:24px;background:#fff;border:1px solid var(--line);border-radius:10px;scroll-margin-top:130px}
+#scatter{display:block;width:100%;height:390px}#comparison .relationship-summary{font-size:15px;line-height:1.55;padding:4px 0 12px}#comparison .relationship-summary p{margin:7px 0}
+#comparison-scope{font-weight:650;color:#173b49;min-height:24px}.walkthrough button[aria-pressed="true"]{background:#173b49;color:#fff;box-shadow:0 0 0 2px #fff,0 0 0 4px #173b49}
+#screen-method{font-size:15px;line-height:1.6}.match-list{font-size:14px;line-height:1.6}.match-list button{font-size:13px;min-height:34px;margin:4px 6px 2px 0}
+#maps .map-grid{display:block;max-width:850px;margin:auto}#maps .map{height:420px}#maps .map-grid article{border-top:3px solid #477c8b}#maps .actions{flex-wrap:wrap}#maps #map-heading{font-size:27px}
+.detail-grid.bottom{display:block}.detail-grid.bottom>article{max-width:none}#borough-benchmark{padding:28px 0;border-bottom:1px solid var(--line)}#borough-benchmark table{min-width:700px}#borough-benchmark th button{white-space:nowrap;font-size:14px}
+#related-work{margin:24px 0;font-size:15px;line-height:1.65;max-width:1000px}
+html[data-mode="baseline"] #comparison,html[data-mode="baseline"] #borough-benchmark,html[data-mode="baseline"] #map-metric{display:none}
+@media(max-width:600px){#comparison{padding:16px 10px;scroll-margin-top:15px}#comparison .section-heading{display:block}#comparison .compact{margin-top:12px}#scatter{height:390px}.relationship-summary{font-size:14px}#maps .section-heading{display:block}#maps .actions{margin-top:15px}#maps .map{height:420px}}

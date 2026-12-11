@@ -5,7 +5,7 @@ const params=new URLSearchParams(location.search), baseline=params.get('mode')==
 document.documentElement.dataset.mode=baseline?'baseline':'dashboard';
 let pendingCell=params.get('cell')||'';
 const worker=new Worker('worker.js');
-let meta,view,selected='',request=0,mapTransform=d3.zoomIdentity,syncing=false;
+let meta,view,selected='',request=0,mapTransform=d3.zoomIdentity,syncing=false,benchmark;
 let renderTimer,viewMs=0;
 const tooltip=$('tooltip');
 const filter=()=>({start:$('start').value,end:$('end').value,borough:$('borough').value,category:$('category').value,width:+$('width').value});
@@ -26,7 +26,7 @@ worker.onmessage=({data})=>{
     const a=meta.audit;
     $('audit').textContent=`Snapshot: ${fmt(a.source_rows)} source rows; ${fmt(a.retained_rows)} nighttime rows retained. Retrieved ${meta.provenance.retrieved_at_utc.slice(0,10)}.`;
     for(const id of ['borough','category','width','start','end']){const value=params.get(id);if(value){const el=$(id);if(el.tagName==='SELECT'){if([...el.options].some(o=>o.value===value))el.value=value;}else if(/^2025-\d{2}-\d{2}$/.test(value))el.value=value;}}
-    if(baseline){$('map-heading').textContent='Report volume';$('nightly-details').open=true;$('walkthrough').hidden=true;}
+    if(baseline){$('map-heading').textContent='Report volume';$('nightly-details').open=true;$('walkthrough').hidden=true;document.querySelector('.skip').href='#maps';}
     update();
   }else if(data.type==='view'&&data.id===request){
     const old=view;
@@ -43,21 +43,25 @@ worker.onmessage=({data})=>{
 };
 worker.onerror=()=>status('The data worker failed to load. Serve the dist folder over HTTP, not file://.',true);
 worker.postMessage({type:'load'});
+fetch('data/population.json').then(r=>{if(!r.ok)throw Error('Benchmark unavailable');return r.json();}).then(data=>{benchmark=data;if(view)renderBoroughs();}).catch(()=>{$('borough-scope').textContent='The fixed borough benchmark could not be loaded. The live filters still support all five boroughs.';});
 $('filters').addEventListener('submit',e=>{e.preventDefault();update();});
-$('reset').onclick=()=>{HTMLFormElement.prototype.reset.call($('filters'));$('scale').value='linear';$('sort').value='reports';selected='';mapTransform=d3.zoomIdentity;update();};
+$('reset').onclick=()=>{HTMLFormElement.prototype.reset.call($('filters'));$('scale').value='linear';$('scatter-scale').value='linear';$('sort').value='reports';selected='';mapTransform=d3.zoomIdentity;update();};
 $('clear').onclick=()=>choose('');
 $('cell-select').onchange=e=>choose(e.target.value);
 $('sort').onchange=renderTable;
-$('scale').onchange=()=>{renderMaps();renderScatter();};
+$('scale').onchange=renderMaps;
+$('scatter-scale').onchange=renderScatter;
+$('map-metric').onchange=()=>{const nights=$('map-metric').value==='nights';$('volume-article').hidden=nights;$('nights-article').hidden=!nights;renderMaps();};
 $('map-reset').onclick=()=>{mapTransform=d3.zoomIdentity;renderMaps();};
 $('export').onclick=()=>{
   if(!view)return;
-  const rows=view.cells.map(c=>({cell:c.id,first_evening:view.start,last_evening:view.end,borough:view.borough,category:view.category,cell_width_m:view.width,reports:c.reports,reporting_nights:c.nights,window_nights:view.window_nights,recurrence_fraction:c.recurrence,busiest_night:c.peak_night,busiest_night_reports:c.peak,busiest_night_share:c.peak_share}));
+  const rows=view.cells.map(c=>({cell:c.id,first_evening:view.start,last_evening:view.end,borough:view.borough,category:view.category,cell_width_m:view.width,reports:c.reports,reporting_nights:c.nights,window_nights:view.window_nights,recurrence_fraction:c.recurrence,busiest_night:c.peak_night,busiest_night_reports:c.peak,busiest_night_share:c.peak_share,volume_p75:view.population.volume_threshold,night_limit:view.population.night_limit,threshold_screen:view.population.flagged_ids.includes(c.id),similar_volume_screen:view.peers.flagged.some(p=>p.cell===c.id)}));
   const blob=new Blob([d3.csvFormat(rows)],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='after-dark-cell-summary.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 function choose(id){selected=id;renderSelection();renderTimeline();renderHeatmap();renderScatter();renderTable();d3.selectAll('.cell').classed('selected',d=>d.id===selected);renderExactData();window.__afterDark.selected=selected;}
 function render(){
   renderWidthComparison();
+  renderPopulation();renderBoroughs();
   $('count').textContent=fmt(view.total);$('active').textContent=`${view.active_nights} / ${view.window_nights}`;$('cell-count').textContent=fmt(view.cells.length);
   const select=$('cell-select');select.replaceChildren(new Option('Entire filtered area',''));
   for(const c of view.cells)select.add(new Option(`${c.id} · ${fmt(c.reports)} reports${baseline?'':' · '+c.nights+' nights'}`,c.id));
@@ -74,13 +78,37 @@ function renderWidthComparison(){
     button.setAttribute('aria-pressed',String(row.width===+view.width));
     button.onclick=()=>{for(const k of ['start','end','borough','category'])$(k).value=view[k];$('width').value=row.width;update();};
     th.append(button);tr.append(th);
-    for(const value of [fmt(row.total),fmt(row.cells),row.median_nights===null?'No active cells':fmt(row.median_nights)]){const td=document.createElement('td');td.textContent=value;tr.append(td);}
+    for(const value of [fmt(row.total),fmt(row.cells),row.median_nights===null?'No active cells':fmt(row.median_nights),fmt(row.flagged)]){const td=document.createElement('td');td.textContent=value;tr.append(td);}
     body.append(tr);
   }
+}
+function renderPopulation(){
+ const p=view.population,peers=view.peers;
+ $('relationship-text').textContent=p.spearman===null?'Correlation unavailable: fewer than two varying observations.':`Volume and nights are related: Spearman ρ = ${p.spearman.toFixed(3)} across ${fmt(p.active_cells)} active cells. This describes ranks, not causation or an independent measure of noise.`;
+ $('screen-text').textContent=p.screen_available?`Threshold screen: ${fmt(p.flagged_cells)} / ${fmt(p.active_cells)} active cells (${pct(p.flagged_fraction)}) have ≥ ${d3.format(',.2~f')(p.volume_threshold)} reports and ≤ ${p.night_limit} reporting nights. ${fmt(p.high_volume_cells)} cells meet the volume threshold.`:'Threshold screen unavailable: at least four active cells are required.';
+ $('peer-text').textContent=`Similar-volume check: ${peers.flagged_cells} / ${peers.assessed_cells} assessed cells have at most half their peers’ median reporting nights. ${peers.eligible_cells} cells have at least 100 reports; ${peers.unassessed_cells} lack five comparable peers. See definitions below.`;
+ const box=$('screen-cells');box.replaceChildren();
+ for(const [title,cells] of [['Threshold-screen matches',view.cells.filter(c=>p.flagged_ids.includes(c.id))],['Similar-volume matches',peers.flagged.map(p=>view.cells.find(c=>c.id===p.cell))]]){
+  const paragraph=document.createElement('p');paragraph.className='match-list';const strong=document.createElement('strong');strong.textContent=title+': ';paragraph.append(strong);
+  if(!cells.length)paragraph.append('None in this scope.');
+  for(const c of cells.slice(0,8)){const button=document.createElement('button');button.className='secondary';button.textContent=`${c.id}: ${fmt(c.reports)} reports / ${c.nights} nights`;button.onclick=()=>choose(c.id);paragraph.append(button);}
+  if(cells.length>8)paragraph.append(` Showing 8 of ${cells.length}; Download CSV includes all matches.`);box.append(paragraph);
+ }
+}
+function renderBoroughs(){
+ if(!benchmark||!view)return;const body=$('borough-rows');body.replaceChildren();
+ $('borough-scope').textContent=`Fixed benchmark: all categories, all 365 evening dates in 2025, ${fmt(view.width)} m cells. Date/category filters above do not change these benchmark rows.`;
+ for(const row of benchmark.borough_widths.filter(r=>r.width_m===+view.width)){
+  const tr=document.createElement('tr'),th=document.createElement('th');th.scope='row';const button=document.createElement('button');button.className='secondary';button.textContent=row.borough==='ALL'?'All NYC':row.borough.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());button.onclick=()=>{HTMLFormElement.prototype.reset.call($('filters'));$('borough').value=row.borough;$('width').value=row.width_m;selected='';update();$('comparison').scrollIntoView({block:'start',behavior:'smooth'});};th.append(button);tr.append(th);
+  for(const text of [fmt(row.reports),fmt(row.active_cells),row.spearman===null?'—':row.spearman.toFixed(3),`${row.flagged_cells} / ${row.active_cells} (${pct(row.flagged_fraction)})`]){const td=document.createElement('td');td.textContent=text;tr.append(td);}body.append(tr);
+ }
 }
 function renderSelection(){
   $('cell-select').value=selected;
   const c=view.cells.find(c=>c.id===selected);
+  const reference=view.borough==='MANHATTAN'&&+view.width===500&&view.category==='ALL'&&view.start==='2025-01-01'&&view.end==='2025-12-31';
+  for(const [id,cell] of [['example-a','3:-8'],['example-b','1:0']])$(id).setAttribute('aria-pressed',String(reference&&selected===cell));
+  $('comparison-scope').textContent=`${view.borough==='ALL'?'All NYC':view.borough} · ${view.start} to ${view.end} · ${view.category} · ${fmt(view.width)} m · ${c?'Selected '+(reference&&selected==='3:-8'?'A':reference&&selected==='1:0'?'B':selected)+': '+fmt(c.reports)+' reports / '+c.nights+' nights':'Select a cell to inspect its timing'}`;
   $('selection-text').replaceChildren();
   if(c){const strong=document.createElement('strong');strong.textContent=`Cell ${c.id} `;$('selection-text').append(strong,baseline?`${fmt(c.reports)} reports. See individual evenings in the nightly table.`:`${fmt(c.reports)} reports on ${c.nights} of ${view.window_nights} nights (${pct(c.recurrence)}). Busiest night accounts for ${pct(c.peak_share)}.`);}
   else $('selection-text').textContent=view.total?'Showing the entire filtered area. Select a cell to inspect its recurrence and timing.':'No retained reports match these filters. Change the category, borough, or date range.';
@@ -94,7 +122,7 @@ function legend(id,color,max,unit,log=false){
 }
 function renderMaps(){
   if(!view)return;
-  const W=$('volume-map').clientWidth||600,H=innerWidth<=600?480:520,margin=25;
+  const W=($('volume-article').hidden?$('nights-map').clientWidth:$('volume-map').clientWidth)||600,H=420,margin=25;
   let bounds;
   if(view.cells.length){
     const xs=view.cells.map(c=>c.x),ys=view.cells.map(c=>c.y);
@@ -174,14 +202,18 @@ function renderHeatmap(){
   legend('hour-legend',color,max,'reports / matching evening');
 }
 function renderScatter(){
-  const {svg,width:W,height:H}=chart('scatter'),m={left:49,right:20,top:20,bottom:42},log=$('scale').value==='log';
+  const {svg,width:W,height:H}=chart('scatter',390),m={left:55,right:25,top:28,bottom:46},log=$('scatter-scale').value==='log';
   const x=(log?d3.scaleSymlog():d3.scaleLinear()).domain([0,d3.max(view.cells,c=>c.reports)||1]).nice().range([m.left,W-m.right]);
   const y=d3.scaleLinear().domain([0,view.window_nights]).range([H-m.bottom,m.top]);
   svg.append('g').attr('transform',`translate(0,${H-m.bottom})`).call(d3.axisBottom(x).ticks(5).tickFormat(d3.format('~s')));
   svg.append('g').attr('transform',`translate(${m.left},0)`).call(d3.axisLeft(y).ticks(Math.min(5,view.window_nights)).tickFormat(d3.format('d')));
   svg.append('text').attr('x',m.left).attr('y',12).text('Distinct reporting nights');
   svg.append('text').attr('x',W/2).attr('y',H-2).attr('text-anchor','middle').text('Reports'+(log?' (symlog scale)':''));
-  svg.selectAll('.point').data(view.cells).join('circle').attr('class','point').attr('cx',c=>x(c.reports)).attr('cy',c=>y(c.nights)).attr('r',3.6).attr('fill',c=>c.id===selected?'#ba5d22':'#177b88').attr('fill-opacity',c=>c.id===selected?1:.5).attr('stroke',c=>c.id===selected?'#172e3b':'none').attr('stroke-width',2).style('cursor','pointer').on('mousemove',(e,c)=>showTip(e,tipCell(c))).on('mouseleave',hideTip).on('click',(e,c)=>choose(c.id));
+  const flagged=new Set(view.population.flagged_ids),p=view.population;
+  if(p.screen_available){svg.append('path').attr('d',`M${x(p.volume_threshold)},${m.top}V${H-m.bottom}M${m.left},${y(p.night_limit)}H${W-m.right}`).attr('fill','none').attr('stroke','#a65b19').attr('stroke-dasharray','5 4').attr('opacity',.8);svg.append('text').attr('x',W-m.right).attr('y',18).attr('text-anchor','end').text(`Screen: ≥ ${d3.format(',.2~f')(p.volume_threshold)} reports; ≤ ${p.night_limit} nights`);}
+  svg.selectAll('.point').data(view.cells).join('path').attr('class','point').attr('transform',c=>`translate(${x(c.reports)},${y(c.nights)})`).attr('d',c=>d3.symbol().type(flagged.has(c.id)?d3.symbolDiamond:d3.symbolCircle).size(c.id===selected?130:flagged.has(c.id)?65:38)()).attr('fill',c=>flagged.has(c.id)?'#a95117':'#307184').attr('fill-opacity',c=>c.id===selected?1:.45).attr('stroke',c=>c.id===selected?'#101820':flagged.has(c.id)?'#66330b':'none').attr('stroke-width',c=>c.id===selected?2.5:1).style('cursor','pointer').on('mousemove',(e,c)=>showTip(e,tipCell(c))).on('mouseleave',hideTip).on('click',(e,c)=>choose(c.id));
+  const reference=view.borough==='MANHATTAN'&&+view.width===500&&view.category==='ALL'&&view.start==='2025-01-01'&&view.end==='2025-12-31';
+  if(reference)for(const [id,label] of [['3:-8','A'],['1:0','B']]){const c=view.cells.find(c=>c.id===id);if(c)svg.append('text').attr('x',x(c.reports)+10).attr('y',y(c.nights)+4).attr('font-weight',800).style('font-size','16px').text(label);}
   if(!view.total)svg.append('text').attr('x',W/2).attr('y',H/2).attr('text-anchor','middle').text('No retained reports');
 }
 function renderTable(){
