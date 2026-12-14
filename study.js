@@ -1,6 +1,6 @@
  'use strict';
 const $=id=>document.getElementById(id),key='nyc-after-dark-study-v1';
-const version='2026-12-13-location-lookup';
+const version='2026-12-13-area-xy';
 let rows=[],tasks=[],index=0,started=0,clock,participant='';
 try{rows=JSON.parse(localStorage.getItem(key)||'[]');}catch{}
 function save(){
@@ -8,19 +8,20 @@ function save(){
  catch{$('saved').textContent='Browser storage unavailable; download before closing.';}
  $('download').disabled=!rows.length;
 }
-function finish(stopped=false){$('trial').hidden=true;$('finish').hidden=false;$('finish-heading').textContent=stopped?'Session stopped — feedback welcome':'Session complete';}
-function taskURL(t,cell=t.cell){return 'index.html?'+new URLSearchParams({...t.filter,cell,mode:t.mode,locA:t.locations?.A||'',locB:t.locations?.B||''});}
+function finish(stopped=false){$('trial').hidden=true;$('finish').hidden=false;$('home-link').hidden=false;$('home-label').hidden=true;$('finish-heading').textContent=stopped?'Session stopped — feedback welcome':'Session complete';}
+function taskURL(t,cell=t.cell){return 'index.html?'+new URLSearchParams({...t.filter,cell,mode:t.mode,locX:t.locations?.X||'',locY:t.locations?.Y||''});}
+function enableStart(){if(!started){$('start').disabled=false;$('timer').textContent='Interface opened. Wait for data to load, then press Start timer.';}}
 function showTask(){
  const t=tasks[index];if(!t){finish();return;}
  $('progress').textContent=`Task ${index+1} of ${tasks.length} · Set ${t.set}`;
  $('condition').textContent=t.mode==='baseline'?'Count map and nightly table':'Linked dashboard';
- $('question').textContent=t.prompt;$('launch').href=taskURL(t);
+ $('question').textContent=t.prompt;$('launch').href=taskURL(t);$('launch').onclick=enableStart;
  const links=$('study-locations');links.replaceChildren();
  for(const [label,id] of Object.entries(t.locations||{})){
-  const a=document.createElement('a');a.href=taskURL(t,id);a.target='_blank';a.rel='noopener';a.textContent='Open Location '+label;a.setAttribute('aria-label','Open Location '+label+' (grid ID '+id+')');links.append(a);
+  const a=document.createElement('a');a.href=taskURL(t,id);a.target='after-dark-study';a.textContent='Open Area '+label;a.setAttribute('aria-label','Open Area '+label+' (grid ID '+id+')');a.onclick=enableStart;links.append(a);
  }
- $('answer').value='';$('assistance').value='none';$('record').disabled=true;$('start').disabled=false;
- $('timer').textContent='Open the interface and wait for it to load, then start the timer.';started=0;
+ $('answer').value='';$('assistance').value='none';$('record').disabled=true;$('start').disabled=true;
+ $('timer').textContent='Step 1: Open the task interface and wait for it to load. Step 2: Start timer.';started=0;
 }
 save();
 if(rows.length){$('finish').hidden=false;$('finish-heading').textContent='Recovered responses — download before restarting';$('ease').value=rows.at(-1).ease||'';$('feedback').value=rows.at(-1).feedback||'';}
@@ -33,7 +34,7 @@ $('begin').onclick=async()=>{
   const sets=await response.json(),group=((Number(participant.slice(1))-1)%4+4)%4;
   const orders=[['baseline','A','dashboard','B'],['dashboard','A','baseline','B'],['baseline','B','dashboard','A'],['dashboard','B','baseline','A']],order=orders[group];
   tasks=[...sets[order[1]].map(t=>({...t,mode:order[0],set:order[1]})),...sets[order[3]].map(t=>({...t,mode:order[2],set:order[3]}))];
-  $('setup').hidden=true;$('trial').hidden=false;$('finish').hidden=true;showTask();
+  $('setup').hidden=true;$('trial').hidden=false;$('finish').hidden=true;$('home-link').hidden=true;$('home-label').hidden=false;showTask();
  }catch(e){$('setup-status').textContent=e.message;}
 };
 $('start').onclick=()=>{started=Date.now();$('start').disabled=true;$('record').disabled=false;clock=setInterval(()=>{const elapsed=(Date.now()-started)/1000;$('timer').textContent=Math.min(120,Math.floor(elapsed))+' / 120 seconds';if(elapsed>=120)record('timeout');},250);};

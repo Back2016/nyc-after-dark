@@ -4,14 +4,14 @@ const $=id=>document.getElementById(id), fmt=d3.format(','), pct=d3.format('.1%'
 const params=new URLSearchParams(location.search), baseline=params.get('mode')==='baseline';
 document.documentElement.dataset.mode=baseline?'baseline':'dashboard';
 let pendingCell=params.get('cell')||'';
-const taskLocations=[['A',params.get('locA')],['B',params.get('locB')]].filter(([,id])=>id&&/^-?\d+:-?\d+$/.test(id));
+const taskLocations=[['X',params.get('locX')],['Y',params.get('locY')]].filter(([,id])=>id&&/^-?\d+:-?\d+$/.test(id));
 const taskWidth=+(params.get('width')||500),taskBorough=params.get('borough')||'MANHATTAN';
 function taskLabel(id){return view&&view.width===taskWidth&&view.borough===taskBorough?taskLocations.find(([,key])=>key===id)?.[0]:null;}
-function areaLabel(id){const label=taskLabel(id);return label?'Location '+label+' · grid ID '+id:'Map area · grid ID '+id;}
+function areaLabel(id){const label=taskLabel(id);return label?'Area '+label+' · grid ID '+id:'Map area · grid ID '+id;}
 function renderTaskLocations(){
  const box=$('task-location-buttons'),linked=$('linked-task-buttons');box.replaceChildren();linked.replaceChildren();$('task-locations').hidden=!taskLocations.length;linked.hidden=!taskLocations.length;
- for(const [label,id] of taskLocations){for(const target of [box,linked]){const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent='Location '+label+' · ID '+id;button.setAttribute('aria-pressed',String(selected===id&&!!taskLabel(id)));button.disabled=!taskLabel(id)||!view.cells.some(c=>c.id===id);button.onclick=()=>{choose(id);$('cell-search-status').textContent=areaLabel(id)+' selected.';};target.append(button);}}
- if(taskLocations.length&&(!taskLabel(taskLocations[0][1])||taskLocations.some(([,id])=>!view.cells.some(c=>c.id===id)))){const note=document.createElement('p');note.className='hint';note.textContent='A disabled location has no retained reports under these filters, or the task borough/cell width changed. Restore the task filters to compare its original areas.';box.append(note);}
+ for(const [label,id] of taskLocations){for(const target of [box,linked]){const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent='Area '+label+' · ID '+id;button.setAttribute('aria-pressed',String(selected===id&&!!taskLabel(id)));button.disabled=!taskLabel(id)||!view.cells.some(c=>c.id===id);button.onclick=()=>{choose(id);$('cell-search-status').textContent=areaLabel(id)+' selected.';};target.append(button);}}
+ if(taskLocations.length&&(!taskLabel(taskLocations[0][1])||taskLocations.some(([,id])=>!view.cells.some(c=>c.id===id)))){const note=document.createElement('p');note.className='hint';note.textContent='A disabled study area has no retained reports under these filters, or the task borough/cell width changed. Restore the task filters to compare its original areas.';box.append(note);}
 }
 function findArea(){
  if(!view)return;
@@ -135,7 +135,7 @@ function renderSelection(){
   $('map-selection').textContent=c?`${areaLabel(c.id)} · ${fmt(c.reports)} reports${baseline?'':' on '+c.nights+' nights'} · outlined on the map`:'Entire filtered area · select a scatterplot point, map area, or grid ID to highlight its location.';
   const reference=view.borough==='MANHATTAN'&&+view.width===500&&view.category==='ALL'&&view.start==='2025-01-01'&&view.end==='2025-12-31';
   for(const [id,cell] of [['example-a','3:-8'],['example-b','1:0']])$(id).setAttribute('aria-pressed',String(reference&&selected===cell));
-  $('comparison-scope').textContent=`${view.borough==='ALL'?'All NYC':view.borough} · ${view.start} to ${view.end} · ${view.category} · ${fmt(view.width)} m · ${c?'Selected '+(reference&&selected==='3:-8'?'A':reference&&selected==='1:0'?'B':selected)+': '+fmt(c.reports)+' reports / '+c.nights+' nights':'Select a cell to inspect its timing'}`;
+  $('comparison-scope').textContent=`${view.borough==='ALL'?'All NYC':view.borough} · ${view.start} to ${view.end} · ${view.category} · ${fmt(view.width)} m · ${c?'Selected '+(taskLabel(selected)?'Area '+taskLabel(selected):reference&&selected==='3:-8'?'A':reference&&selected==='1:0'?'B':selected)+': '+fmt(c.reports)+' reports / '+c.nights+' nights':'Select a cell to inspect its timing'}`;
   $('selection-text').replaceChildren();
   if(c){const strong=document.createElement('strong');strong.textContent=areaLabel(c.id)+': ';$('selection-text').append(strong,baseline?`${fmt(c.reports)} reports. See individual evenings in the nightly table.`:`${fmt(c.reports)} reports on ${c.nights} of ${view.window_nights} nights (${pct(c.recurrence)}). Busiest night accounts for ${pct(c.peak_share)}.`);}
   else $('selection-text').textContent=view.total?'Showing the entire filtered area. Select a cell to inspect its recurrence and timing.':'No retained reports match these filters. Change the category, borough, or date range.';
@@ -208,11 +208,23 @@ function selectionCallout(svg,cx,cy,text,W,H,className){
   g.append('rect').attr('x',bx).attr('y',by).attr('width',boxWidth).attr('height',boxHeight).attr('rx',5).attr('fill','#102f3d').attr('stroke','white').attr('stroke-width',2);
   g.append('text').attr('x',bx+12).attr('y',by+20).style('fill','white').style('font-size','13px').attr('font-weight',700).text(text);
 }
-function selectedLabel(){return 'Selected · '+(taskLabel(selected)?'Location '+taskLabel(selected):selected);}
+function selectedLabel(){return 'Selected · '+(taskLabel(selected)?'Area '+taskLabel(selected):selected);}
 function renderMapSelection(){
   if(!mapFrame)return;const c=view.cells.find(c=>c.id===selected),{W,H,px,py}=mapFrame;
   for(const id of ['volume-map','nights-map']){
-    const svg=d3.select('#'+id);svg.selectAll('.map-selection-callout').remove();if(!c)continue;
+    const svg=d3.select('#'+id);svg.selectAll('.map-selection-callout,.map-task-label').remove();
+    if(taskLocations.length&&view.borough===taskBorough&&+view.width===taskWidth){
+      for(const [label,tid] of taskLocations){
+        const tc=view.cells.find(cell=>cell.id===tid);if(!tc)continue;
+        const [tx,ty]=mapTransform.apply([px(tc.x),py(tc.y)]);
+        if(tx>=0&&tx<=W&&ty>=0&&ty<=H){
+          const g=svg.append('g').attr('class','map-task-label').attr('pointer-events','none').attr('aria-hidden','true');
+          g.append('circle').attr('cx',tx).attr('cy',ty).attr('r',11).attr('fill','#102f3d').attr('stroke','white').attr('stroke-width',2);
+          g.append('text').attr('x',tx).attr('y',ty+4.5).attr('text-anchor','middle').style('fill','white').style('font-size','12px').attr('font-weight',800).text(label);
+        }
+      }
+    }
+    if(!c)continue;
     const [x,y]=mapTransform.apply([px(c.x),py(c.y)]);
     if(x>=0&&x<=W&&y>=0&&y<=H)selectionCallout(svg,x,y,selectedLabel(),W,H,'map-selection-callout');
     else svg.append('g').attr('class','map-selection-callout').append('text').attr('x',12).attr('y',H-12).attr('font-weight',700).style('fill','#102f3d').text('Selection off-screen · use Show selected area');
@@ -276,6 +288,15 @@ function renderScatter(){
   svg.selectAll('.point').data(view.cells).join('path').attr('class','point').attr('transform',c=>`translate(${x(c.reports)},${y(c.nights)})`).attr('d',c=>d3.symbol().type(flagged.has(c.id)?d3.symbolDiamond:d3.symbolCircle).size(c.id===selected?130:flagged.has(c.id)?65:38)()).attr('fill',c=>flagged.has(c.id)?'#a95117':'#307184').attr('fill-opacity',c=>c.id===selected?1:.45).attr('stroke',c=>c.id===selected?'#101820':flagged.has(c.id)?'#66330b':'none').attr('stroke-width',c=>c.id===selected?2.5:1).style('cursor','pointer').on('mousemove',(e,c)=>showTip(e,tipCell(c))).on('mouseleave',hideTip).on('click',(e,c)=>choose(c.id));
   const reference=view.borough==='MANHATTAN'&&+view.width===500&&view.category==='ALL'&&view.start==='2025-01-01'&&view.end==='2025-12-31';
   if(reference)for(const [id,label] of [['3:-8','A'],['1:0','B']]){const c=view.cells.find(c=>c.id===id);if(c)svg.append('text').attr('x',x(c.reports)+10).attr('y',y(c.nights)+4).attr('font-weight',800).style('font-size','16px').text(label);}
+  if(taskLocations.length&&view.borough===taskBorough&&+view.width===taskWidth){
+    for(const [label,tid] of taskLocations){
+      const tc=view.cells.find(cell=>cell.id===tid);if(!tc)continue;
+      const tx=x(tc.reports),ty=y(tc.nights),left=tx>m.left+30;
+      const g=svg.append('g').attr('class','scatter-task-label').attr('pointer-events','none').attr('aria-hidden','true');
+      g.append('circle').attr('cx',tx).attr('cy',ty).attr('r',6.5).attr('fill','none').attr('stroke','#102f3d').attr('stroke-width',2);
+      g.append('text').attr('x',left?tx-10:tx+10).attr('y',ty+4).attr('text-anchor',left?'end':'start').attr('paint-order','stroke').attr('stroke','white').attr('stroke-width',4).style('fill','#102f3d').style('font-size','14px').attr('font-weight',800).text(label);
+    }
+  }
   const chosen=view.cells.find(c=>c.id===selected);if(chosen)selectionCallout(svg,x(chosen.reports),y(chosen.nights),selectedLabel(),W,H,'scatter-selection-callout');
   if(!view.total)svg.append('text').attr('x',W/2).attr('y',H/2).attr('text-anchor','middle').text('No retained reports');
 }

@@ -42,7 +42,7 @@ The [study kit](https://back2016.github.io/nyc-after-dark/study.html) is ready t
 
 ## December 13 usability fixes
 
-Use **Find a map area** below the filters to enter an exact ID such as `4:12`; press Enter or Find area. The task interface supplies **Location A / Location B** buttons, and the study launcher provides direct links. Technical IDs remain secondary references and are not neighborhood names. The same lookup and shortcuts are available in both study conditions.
+Use **Find a map area** below the filters to enter an exact ID such as `4:12`; press Enter or Find area. The task interface supplies **Area X / Area Y** buttons (distinct from the homepage Cell A / Cell B walkthrough), and the study launcher provides direct links that reuse a single task tab and keep **X / Y** labels visible on the scatterplot and map across date and category filters. Technical IDs remain secondary references and are not neighborhood names. The same lookup and shortcuts are available in both study conditions.
 
 The weekday/hour heatmap now sits beside the scatterplot on desktop and directly below it on narrow screens. Selecting a point updates the heatmap and its selected-area caption immediately. Task-specific location buttons also sit above these linked charts.
 

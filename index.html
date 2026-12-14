@@ -27,11 +27,11 @@
 <section id="area-lookup" aria-labelledby="lookup-heading">
 <div class="lookup-heading"><h2 id="lookup-heading">Find a map area</h2><p class="hint">A grid ID such as 4:12 identifies an area, not an address or a ranking. It applies to the selected cell width.</p></div>
 <form id="cell-search-form" class="lookup-controls"><label for="cell-search">Search by grid ID<input id="cell-search" type="text" placeholder="e.g. 4:12" autocomplete="off" spellcheck="false" aria-describedby="cell-search-status"></label><button id="find-cell" type="submit" disabled>Find area</button><a href="#selection-text">Browse all areas</a></form>
-<p id="cell-search-status" role="status" aria-live="polite">Apply your filters, then enter a grid ID. Study locations also have direct buttons below.</p>
-<div id="task-locations" hidden><strong>Task locations</strong><p class="hint">These labels identify the two areas in your current task. Select either directly; your active date and category filters stay in place.</p><div id="task-location-buttons"></div></div>
+<p id="cell-search-status" role="status" aria-live="polite">Apply your filters, then enter a grid ID. Study areas also have direct buttons below.</p>
+<div id="task-locations" hidden><strong>Study areas</strong><p class="hint">These labels identify the two areas in your current task. Select either directly; your active date and category filters stay in place.</p><div id="task-location-buttons"></div></div>
 <section class="selection" aria-label="Selected cell">
   <label>Browse map areas<select id="cell-select"><option value="">Entire filtered area</option></select></label>
-  <div id="selection-text" aria-live="polite">Select an area by ID, use a task location button, or click the map or scatterplot.</div><button id="clear" class="secondary">Clear selection</button>
+  <div id="selection-text" aria-live="polite">Select an area by ID, use an Area X / Y button, or click the map or scatterplot.</div><button id="clear" class="secondary">Clear selection</button>
 </section></section>
 <div id="status" role="status" aria-live="polite">Loading the bundled data snapshot…</div>
 <section class="summary" aria-label="Filtered totals"><div><strong id="count">—</strong><span>retained reports</span></div><div class="recurrence-summary"><strong id="active">—</strong><span>nights with reports anywhere in scope</span></div><div><strong id="cell-count">—</strong><span>cells with reports</span></div><p>Each night runs <b>6 p.m. to 6 a.m.</b><br>After midnight belongs to the previous evening.</p></section>
@@ -41,7 +41,7 @@
 <div id="linked-task-buttons" aria-label="Select task location for linked charts" hidden></div>
 <p class="interpretation"><strong>Reports are not measured sound.</strong> Reporting nights count evenings with requests. Use the timeline to inspect their distribution.</p>
 <div class="linked-charts"><article id="scatter-panel"><svg id="scatter" role="img" aria-label="Primary scatterplot: total reports horizontally and reporting nights vertically"></svg>
-<p class="hint">Each dot is an active cell. Orange diamonds meet the exploratory screen; the dark outline identifies your selection. Click a dot or use Find a map area above. A/B labels appear only in their original reference scope. <a href="#maps">View the selected area on the map below.</a></p>
+<p class="hint">Each dot is an active cell. Orange diamonds meet the exploratory screen; the dark outline identifies your selection. Click a dot or use Find a map area above. Reference A/B labels appear in the default full-year scope; study Area X/Y labels stay visible across date and category filters. <a href="#maps">View the selected area on the map below.</a></p>
 </article><article id="heatmap-panel"><p class="eyebrow">FIND REPEATED TIMING</p><h2>When reports arrive</h2><p id="heatmap-selection" class="linked-selection" aria-live="polite"></p><p class="hint">Reports per occurrence of each evening weekday. Weekdays refer to the evening date.</p><svg id="heatmap" role="img" aria-label="Hour by evening weekday heatmap"></svg><div id="hour-legend" class="legend"></div></article></div>
 </section>
 <section id="maps" aria-labelledby="map-heading">

@@ -2,7 +2,7 @@
   "A": [
     {
       "id": "A1",
-      "prompt": "For 2025-01-01 through 2025-01-14, compare Location A and Location B using the location buttons. Which has reports on more distinct nights? Enter A or B (a grid ID is also accepted).",
+      "prompt": "For 2025-01-01 through 2025-01-14, compare Area X and Area Y using the area buttons. Which has reports on more distinct nights? Enter X or Y (a grid ID is also accepted).",
       "filter": {
         "start": "2025-01-01",
         "end": "2025-01-14",
@@ -12,13 +12,13 @@
       },
       "cell": "4:12",
       "locations": {
-        "A": "4:12",
-        "B": "-1:29"
+        "X": "4:12",
+        "Y": "-1:29"
       }
     },
     {
       "id": "A2",
-      "prompt": "At Location A, which evening has the highest report count in this interval? If tied, enter the latest date (YYYY-MM-DD).",
+      "prompt": "At Area X, which evening has the highest report count in this interval? If tied, enter the latest date (YYYY-MM-DD).",
       "filter": {
         "start": "2025-01-01",
         "end": "2025-01-14",
@@ -28,13 +28,13 @@
       },
       "cell": "4:12",
       "locations": {
-        "A": "4:12",
-        "B": "-1:29"
+        "X": "4:12",
+        "Y": "-1:29"
       }
     },
     {
       "id": "A3",
-      "prompt": "At Location B, apply the Noise - Residential category for this same interval. How many reports remain? Enter the total.",
+      "prompt": "At Area Y, apply the Noise - Residential category for this same interval. How many reports remain? Enter the total.",
       "filter": {
         "start": "2025-01-01",
         "end": "2025-01-14",
@@ -44,8 +44,8 @@
       },
       "cell": "-1:29",
       "locations": {
-        "A": "4:12",
-        "B": "-1:29"
+        "X": "4:12",
+        "Y": "-1:29"
       }
     },
     {
@@ -60,15 +60,15 @@
       },
       "cell": "",
       "locations": {
-        "A": "4:12",
-        "B": "-1:29"
+        "X": "4:12",
+        "Y": "-1:29"
       }
     }
   ],
   "B": [
     {
       "id": "B1",
-      "prompt": "For 2025-06-01 through 2025-06-14, compare Location A and Location B using the location buttons. Which has reports on more distinct nights? Enter A or B (a grid ID is also accepted).",
+      "prompt": "For 2025-06-01 through 2025-06-14, compare Area X and Area Y using the area buttons. Which has reports on more distinct nights? Enter X or Y (a grid ID is also accepted).",
       "filter": {
         "start": "2025-06-01",
         "end": "2025-06-14",
@@ -78,13 +78,13 @@
       },
       "cell": "2:-7",
       "locations": {
-        "A": "2:-7",
-        "B": "0:-1"
+        "X": "2:-7",
+        "Y": "0:-1"
       }
     },
     {
       "id": "B2",
-      "prompt": "At Location A, which evening has the highest report count in this interval? If tied, enter the latest date (YYYY-MM-DD).",
+      "prompt": "At Area X, which evening has the highest report count in this interval? If tied, enter the latest date (YYYY-MM-DD).",
       "filter": {
         "start": "2025-06-01",
         "end": "2025-06-14",
@@ -94,13 +94,13 @@
       },
       "cell": "2:-7",
       "locations": {
-        "A": "2:-7",
-        "B": "0:-1"
+        "X": "2:-7",
+        "Y": "0:-1"
       }
     },
     {
       "id": "B3",
-      "prompt": "At Location B, apply the Noise - Residential category for this same interval. How many reports remain? Enter the total.",
+      "prompt": "At Area Y, apply the Noise - Residential category for this same interval. How many reports remain? Enter the total.",
       "filter": {
         "start": "2025-06-01",
         "end": "2025-06-14",
@@ -110,13 +110,13 @@
       },
       "cell": "0:-1",
       "locations": {
-        "A": "2:-7",
-        "B": "0:-1"
+        "X": "2:-7",
+        "Y": "0:-1"
       }
     },
     {
       "id": "B4",
-      "prompt": "A map area has no retained reports under the current filters. Does that establish quiet conditions? Explain briefly.",
+      "prompt": "After filtering to a single noise category, an area shows zero retained reports. Does that prove the area had no noise? Explain briefly.",
       "filter": {
         "start": "2025-06-01",
         "end": "2025-06-14",
@@ -126,8 +126,8 @@
       },
       "cell": "",
       "locations": {
-        "A": "2:-7",
-        "B": "0:-1"
+        "X": "2:-7",
+        "Y": "0:-1"
       }
     }
   ]
