@@ -34,6 +34,9 @@ html[data-mode="baseline"] #comparison,html[data-mode="baseline"] #borough-bench
 #area-lookup .selection{margin-top:12px;padding:14px;gap:14px}#area-lookup .selection label{max-width:390px;min-width:240px}#cell-select{width:100%;max-width:100%}
 #task-locations{padding-top:12px;border-top:1px solid var(--line)}#task-location-buttons{display:flex;gap:10px;flex-wrap:wrap}#task-location-buttons button[aria-pressed=true]{background:var(--teal);color:white}
 #linked-task-buttons{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}#linked-task-buttons button[aria-pressed=true]{background:var(--teal);color:white}
+#population-diagnostics{margin-top:26px;padding:24px;background:var(--white);border:1px solid var(--line);border-radius:10px}
+#population-diagnostics .relationship-summary{font-size:15px;line-height:1.55}#map-selection{min-height:0;margin:10px 0}
+html[data-mode="baseline"] #population-diagnostics{display:none}
 .linked-charts{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:start}.linked-charts article{min-width:0}
 #heatmap-panel{padding:12px 0 0 22px;border-left:1px solid var(--line)}#heatmap-panel h2{font-size:24px}#heatmap-panel .hint{margin-bottom:10px}#heatmap{display:block;width:100%;height:260px}
 .linked-selection{font-size:14px;font-weight:650;min-height:42px;color:var(--teal);margin:10px 0}#heatmap-panel .eyebrow{margin-top:0}

@@ -129,6 +129,7 @@ function renderSelection(){
   $('cell-select').value=selected;
   $('find-cell').disabled=false;$('cell-search').value=selected;$('cell-search').removeAttribute('aria-invalid');renderTaskLocations();
   const c=view.cells.find(c=>c.id===selected);
+  $('map-selection').textContent=c?`${areaLabel(c.id)} · ${fmt(c.reports)} reports${baseline?'':' on '+c.nights+' nights'} · outlined on the map`:'Entire filtered area · select a scatterplot point, map area, or grid ID to highlight its location.';
   const reference=view.borough==='MANHATTAN'&&+view.width===500&&view.category==='ALL'&&view.start==='2025-01-01'&&view.end==='2025-12-31';
   for(const [id,cell] of [['example-a','3:-8'],['example-b','1:0']])$(id).setAttribute('aria-pressed',String(reference&&selected===cell));
   $('comparison-scope').textContent=`${view.borough==='ALL'?'All NYC':view.borough} · ${view.start} to ${view.end} · ${view.category} · ${fmt(view.width)} m · ${c?'Selected '+(reference&&selected==='3:-8'?'A':reference&&selected==='1:0'?'B':selected)+': '+fmt(c.reports)+' reports / '+c.nights+' nights':'Select a cell to inspect its timing'}`;
