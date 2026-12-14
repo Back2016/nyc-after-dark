@@ -38,6 +38,14 @@ Related work includes [Zheng et al.'s 311 noise analysis](https://www.microsoft.
 
 ## Evaluation and attribution
 
-The [study kit](https://back2016.github.io/nyc-after-dark/study.html) is ready for a fresh pilot. **Human evaluation remains pending.** No participant outcomes or measured usability benefits are claimed. Responses remain in local browser storage until downloaded; no server upload is implemented.
+The [study kit](https://back2016.github.io/nyc-after-dark/study.html) is ready to run. **Formal comparison remains pending.** No measured usability improvement is claimed. Responses remain in local browser storage until downloaded; no server upload is implemented.
+
+## December 13 usability fixes
+
+Use **Find a map area** below the filters to enter an exact ID such as `4:12`; press Enter or Find area. The task interface supplies **Location A / Location B** buttons, and the study launcher provides direct links. Technical IDs remain secondary references and are not neighborhood names. The same lookup and shortcuts are available in both study conditions.
+
+The weekday/hour heatmap now sits beside the scatterplot on desktop and directly below it on narrow screens. Selecting a point updates the heatmap and its selected-area caption immediately. Task-specific location buttons also sit above these linked charts.
+
+Use **Unable to answer — continue** or **Stop and save feedback** if a task cannot be completed. Download the CSV even for incomplete sessions. Exports include outcome and interface version; a timer that was never started remains blank. Feedback is preserved across refresh. Existing recorded responses must be downloaded and erased before a new session. No participant names or identifiers are published here.
 
 Yinkui Yu · NYU Information Visualization · Fall 2026. D3.js 7.9.0 is bundled with its ISC license. ChatGPT/Codex assisted with implementation, analysis, writing and verification. The public repository contains only the dashboard, aggregated assets and this documentation; the private course repository remains private.

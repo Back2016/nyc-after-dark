@@ -2,7 +2,7 @@
   "A": [
     {
       "id": "A1",
-      "prompt": "For 2025-01-01 through 2025-01-14, compare cells 4:12 and -1:29. Which has reports on more distinct nights? Enter the cell ID.",
+      "prompt": "For 2025-01-01 through 2025-01-14, compare Location A and Location B using the location buttons. Which has reports on more distinct nights? Enter A or B (a grid ID is also accepted).",
       "filter": {
         "start": "2025-01-01",
         "end": "2025-01-14",
@@ -10,11 +10,15 @@
         "category": "ALL",
         "width": 500
       },
-      "cell": "4:12"
+      "cell": "4:12",
+      "locations": {
+        "A": "4:12",
+        "B": "-1:29"
+      }
     },
     {
       "id": "A2",
-      "prompt": "In cell 4:12, which evening has the highest report count in this interval? If tied, enter the latest date (YYYY-MM-DD).",
+      "prompt": "At Location A, which evening has the highest report count in this interval? If tied, enter the latest date (YYYY-MM-DD).",
       "filter": {
         "start": "2025-01-01",
         "end": "2025-01-14",
@@ -22,11 +26,15 @@
         "category": "ALL",
         "width": 500
       },
-      "cell": "4:12"
+      "cell": "4:12",
+      "locations": {
+        "A": "4:12",
+        "B": "-1:29"
+      }
     },
     {
       "id": "A3",
-      "prompt": "In cell -1:29, apply the Noise - Residential category for this same interval. How many reports remain? Enter the total.",
+      "prompt": "At Location B, apply the Noise - Residential category for this same interval. How many reports remain? Enter the total.",
       "filter": {
         "start": "2025-01-01",
         "end": "2025-01-14",
@@ -34,7 +42,11 @@
         "category": "ALL",
         "width": 500
       },
-      "cell": "-1:29"
+      "cell": "-1:29",
+      "locations": {
+        "A": "4:12",
+        "B": "-1:29"
+      }
     },
     {
       "id": "A4",
@@ -46,13 +58,17 @@
         "category": "ALL",
         "width": 500
       },
-      "cell": ""
+      "cell": "",
+      "locations": {
+        "A": "4:12",
+        "B": "-1:29"
+      }
     }
   ],
   "B": [
     {
       "id": "B1",
-      "prompt": "For 2025-06-01 through 2025-06-14, compare cells 2:-7 and 0:-1. Which has reports on more distinct nights? Enter the cell ID.",
+      "prompt": "For 2025-06-01 through 2025-06-14, compare Location A and Location B using the location buttons. Which has reports on more distinct nights? Enter A or B (a grid ID is also accepted).",
       "filter": {
         "start": "2025-06-01",
         "end": "2025-06-14",
@@ -60,11 +76,15 @@
         "category": "ALL",
         "width": 500
       },
-      "cell": "2:-7"
+      "cell": "2:-7",
+      "locations": {
+        "A": "2:-7",
+        "B": "0:-1"
+      }
     },
     {
       "id": "B2",
-      "prompt": "In cell 2:-7, which evening has the highest report count in this interval? If tied, enter the latest date (YYYY-MM-DD).",
+      "prompt": "At Location A, which evening has the highest report count in this interval? If tied, enter the latest date (YYYY-MM-DD).",
       "filter": {
         "start": "2025-06-01",
         "end": "2025-06-14",
@@ -72,11 +92,15 @@
         "category": "ALL",
         "width": 500
       },
-      "cell": "2:-7"
+      "cell": "2:-7",
+      "locations": {
+        "A": "2:-7",
+        "B": "0:-1"
+      }
     },
     {
       "id": "B3",
-      "prompt": "In cell 0:-1, apply the Noise - Residential category for this same interval. How many reports remain? Enter the total.",
+      "prompt": "At Location B, apply the Noise - Residential category for this same interval. How many reports remain? Enter the total.",
       "filter": {
         "start": "2025-06-01",
         "end": "2025-06-14",
@@ -84,7 +108,11 @@
         "category": "ALL",
         "width": 500
       },
-      "cell": "0:-1"
+      "cell": "0:-1",
+      "locations": {
+        "A": "2:-7",
+        "B": "0:-1"
+      }
     },
     {
       "id": "B4",
@@ -96,7 +124,11 @@
         "category": "ALL",
         "width": 500
       },
-      "cell": ""
+      "cell": "",
+      "locations": {
+        "A": "2:-7",
+        "B": "0:-1"
+      }
     }
   ]
 }

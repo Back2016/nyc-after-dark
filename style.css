@@ -26,3 +26,17 @@ html[data-mode="baseline"] #sensitivity{display:none}
 #related-work{margin:24px 0;font-size:15px;line-height:1.65;max-width:1000px}
 html[data-mode="baseline"] #comparison,html[data-mode="baseline"] #borough-benchmark,html[data-mode="baseline"] #map-metric{display:none}
 @media(max-width:600px){#comparison{padding:16px 10px;scroll-margin-top:15px}#comparison .section-heading{display:block}#comparison .compact{margin-top:12px}#scatter{height:390px}.relationship-summary{font-size:14px}#maps .section-heading{display:block}#maps .actions{margin-top:15px}#maps .map{height:420px}}
+
+/* December 13 pilot: direct lookup and adjacent linked charts. */
+#area-lookup{margin-top:16px;padding:20px;border:1px solid var(--line);border-radius:10px;background:#fff}
+#area-lookup h2{font-size:22px}.lookup-controls{display:flex;align-items:end;flex-wrap:wrap;gap:12px}.lookup-controls a{padding:10px 0;font-size:14px}
+#cell-search{width:230px}#cell-search-status{font-size:14px;margin:10px 0;color:var(--ink)}#cell-search[aria-invalid=true]{border:2px solid #a02f25}
+#area-lookup .selection{margin-top:12px;padding:14px;gap:14px}#area-lookup .selection label{max-width:390px;min-width:240px}#cell-select{width:100%;max-width:100%}
+#task-locations{padding-top:12px;border-top:1px solid var(--line)}#task-location-buttons{display:flex;gap:10px;flex-wrap:wrap}#task-location-buttons button[aria-pressed=true]{background:var(--teal);color:white}
+#linked-task-buttons{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}#linked-task-buttons button[aria-pressed=true]{background:var(--teal);color:white}
+.linked-charts{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:start}.linked-charts article{min-width:0}
+#heatmap-panel{padding:12px 0 0 22px;border-left:1px solid var(--line)}#heatmap-panel h2{font-size:24px}#heatmap-panel .hint{margin-bottom:10px}#heatmap{display:block;width:100%;height:260px}
+.linked-selection{font-size:14px;font-weight:650;min-height:42px;color:var(--teal);margin:10px 0}#heatmap-panel .eyebrow{margin-top:0}
+.timeline-only{grid-template-columns:1fr}html{scroll-padding-top:155px}.study-location-links a{display:inline-block;padding:10px 14px;margin:4px 8px 4px 0;background:#e8f1f4;border:1px solid #a5b8c3;border-radius:5px;font-weight:650}
+@media(max-width:900px){.linked-charts{grid-template-columns:1fr;gap:14px}#heatmap-panel{padding:16px 0 0;border-left:0;border-top:1px solid var(--line)}#area-lookup .selection{flex-wrap:wrap}#area-lookup .selection label{min-width:0;max-width:100%;width:100%}html{scroll-padding-top:12px}}
+@media(max-width:600px){#area-lookup{padding:15px}.lookup-controls label{width:100%}#cell-search{width:100%}.linked-selection{min-height:0}#comparison .interpretation{font-size:14px}}

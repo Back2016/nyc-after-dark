@@ -4,6 +4,25 @@ const $=id=>document.getElementById(id), fmt=d3.format(','), pct=d3.format('.1%'
 const params=new URLSearchParams(location.search), baseline=params.get('mode')==='baseline';
 document.documentElement.dataset.mode=baseline?'baseline':'dashboard';
 let pendingCell=params.get('cell')||'';
+const taskLocations=[['A',params.get('locA')],['B',params.get('locB')]].filter(([,id])=>id&&/^-?\d+:-?\d+$/.test(id));
+const taskWidth=+(params.get('width')||500),taskBorough=params.get('borough')||'MANHATTAN';
+function taskLabel(id){return view&&view.width===taskWidth&&view.borough===taskBorough?taskLocations.find(([,key])=>key===id)?.[0]:null;}
+function areaLabel(id){const label=taskLabel(id);return label?'Location '+label+' · grid ID '+id:'Map area · grid ID '+id;}
+function renderTaskLocations(){
+ const box=$('task-location-buttons'),linked=$('linked-task-buttons');box.replaceChildren();linked.replaceChildren();$('task-locations').hidden=!taskLocations.length;linked.hidden=!taskLocations.length;
+ for(const [label,id] of taskLocations){for(const target of [box,linked]){const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent='Location '+label+' · ID '+id;button.setAttribute('aria-pressed',String(selected===id&&!!taskLabel(id)));button.disabled=!taskLabel(id)||!view.cells.some(c=>c.id===id);button.onclick=()=>{choose(id);$('cell-search-status').textContent=areaLabel(id)+' selected.';};target.append(button);}}
+ if(taskLocations.length&&(!taskLabel(taskLocations[0][1])||taskLocations.some(([,id])=>!view.cells.some(c=>c.id===id)))){const note=document.createElement('p');note.className='hint';note.textContent='A disabled location has no retained reports under these filters, or the task borough/cell width changed. Restore the task filters to compare its original areas.';box.append(note);}
+}
+function findArea(){
+ if(!view)return;
+ const raw=$('cell-search').value.trim().replace(/^(?:cell|grid\s*id|id)\s*/i,'').replace(/\s/g,'').replace(/[−–]/g,'-');
+ if(!/^-?\d+:-?\d+$/.test(raw)){$('cell-search-status').textContent='Enter a grid ID such as 4:12 or -1:22. Use a colon between the two numbers.';$('cell-search').setAttribute('aria-invalid','true');return;}
+ const id=raw.split(':').map(Number).join(':');
+ if(!view.cells.some(c=>c.id===id)){$('cell-search-status').textContent='No retained reports for grid ID '+id+' under the applied filters ('+view.borough+', '+view.width+' m, '+view.start+' to '+view.end+'). Check the ID, cell width and filters. Your previous selection is unchanged.';$('cell-search').setAttribute('aria-invalid','true');return;}
+ $('cell-search').removeAttribute('aria-invalid');choose(id);$('cell-search-status').textContent=areaLabel(id)+' selected. The linked charts and exact tables now show this area.';
+ (baseline?$('selection-text'):$('comparison')).scrollIntoView({block:'start',behavior:'smooth'});
+}
+
 const worker=new Worker('worker.js');
 let meta,view,selected='',request=0,mapTransform=d3.zoomIdentity,syncing=false,benchmark;
 let renderTimer,viewMs=0;
@@ -12,7 +31,7 @@ const filter=()=>({start:$('start').value,end:$('end').value,borough:$('borough'
 function status(text,error=false){$('status').textContent=text;$('status').className=error?'error':'';}
 function showTip(event,text){tooltip.textContent=text;tooltip.hidden=false;tooltip.style.left=Math.min(event.clientX+14,innerWidth-300)+'px';tooltip.style.top=Math.min(event.clientY+14,innerHeight-115)+'px';}
 function hideTip(){tooltip.hidden=true;}
-function tipCell(c){if(baseline)return `Cell ${c.id}: ${fmt(c.reports)} reports. Inspect the nightly table for individual dates.`;return `Cell ${c.id}: ${fmt(c.reports)} reports on ${c.nights} of ${view.window_nights} nights (${pct(c.recurrence)}). Busiest night: ${c.peak_night}, ${c.peak} reports (${pct(c.peak_share)} of this cell's total).`;}
+function tipCell(c){if(baseline)return `${areaLabel(c.id)}: ${fmt(c.reports)} reports. Inspect the nightly table for individual dates.`;return `${areaLabel(c.id)}: ${fmt(c.reports)} reports on ${c.nights} of ${view.window_nights} nights (${pct(c.recurrence)}). Busiest night: ${c.peak_night}, ${c.peak} reports (${pct(c.peak_share)} of this cell's total).`;}
 function update(){
   const f=filter();
   if(f.start>f.end||f.start<'2025-01-01'||f.end>'2025-12-31'||!f.start||!f.end){status('Choose a valid evening-date range within 2025.',true);return;}
@@ -27,6 +46,7 @@ worker.onmessage=({data})=>{
     $('audit').textContent=`Snapshot: ${fmt(a.source_rows)} source rows; ${fmt(a.retained_rows)} nighttime rows retained. Retrieved ${meta.provenance.retrieved_at_utc.slice(0,10)}.`;
     for(const id of ['borough','category','width','start','end']){const value=params.get(id);if(value){const el=$(id);if(el.tagName==='SELECT'){if([...el.options].some(o=>o.value===value))el.value=value;}else if(/^2025-\d{2}-\d{2}$/.test(value))el.value=value;}}
     if(baseline){$('map-heading').textContent='Report volume';$('nightly-details').open=true;$('walkthrough').hidden=true;document.querySelector('.skip').href='#maps';}
+    if(taskLocations.length)$('walkthrough').hidden=true;
     update();
   }else if(data.type==='view'&&data.id===request){
     const old=view;
@@ -44,6 +64,7 @@ worker.onmessage=({data})=>{
 worker.onerror=()=>status('The data worker failed to load. Serve the dist folder over HTTP, not file://.',true);
 worker.postMessage({type:'load'});
 fetch('data/population.json').then(r=>{if(!r.ok)throw Error('Benchmark unavailable');return r.json();}).then(data=>{benchmark=data;if(view)renderBoroughs();}).catch(()=>{$('borough-scope').textContent='The fixed borough benchmark could not be loaded. The live filters still support all five boroughs.';});
+$('cell-search-form').addEventListener('submit',e=>{e.preventDefault();findArea();});
 $('filters').addEventListener('submit',e=>{e.preventDefault();update();});
 $('reset').onclick=()=>{HTMLFormElement.prototype.reset.call($('filters'));$('scale').value='linear';$('scatter-scale').value='linear';$('sort').value='reports';selected='';mapTransform=d3.zoomIdentity;update();};
 $('clear').onclick=()=>choose('');
@@ -58,13 +79,14 @@ $('export').onclick=()=>{
   const rows=view.cells.map(c=>({cell:c.id,first_evening:view.start,last_evening:view.end,borough:view.borough,category:view.category,cell_width_m:view.width,reports:c.reports,reporting_nights:c.nights,window_nights:view.window_nights,recurrence_fraction:c.recurrence,busiest_night:c.peak_night,busiest_night_reports:c.peak,busiest_night_share:c.peak_share,volume_p75:view.population.volume_threshold,night_limit:view.population.night_limit,threshold_screen:view.population.flagged_ids.includes(c.id),similar_volume_screen:view.peers.flagged.some(p=>p.cell===c.id)}));
   const blob=new Blob([d3.csvFormat(rows)],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='after-dark-cell-summary.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
-function choose(id){selected=id;renderSelection();renderTimeline();renderHeatmap();renderScatter();renderTable();d3.selectAll('.cell').classed('selected',d=>d.id===selected);renderExactData();window.__afterDark.selected=selected;}
+function choose(id){hideTip();selected=id;renderSelection();renderTimeline();renderHeatmap();renderScatter();renderTable();d3.selectAll('.cell').classed('selected',d=>d.id===selected);renderExactData();window.__afterDark.selected=selected;}
 function render(){
+  $('cell-search-status').textContent='Lookup uses the applied filters above. Enter a grid ID or select a task location.';
   renderWidthComparison();
   renderPopulation();renderBoroughs();
   $('count').textContent=fmt(view.total);$('active').textContent=`${view.active_nights} / ${view.window_nights}`;$('cell-count').textContent=fmt(view.cells.length);
   const select=$('cell-select');select.replaceChildren(new Option('Entire filtered area',''));
-  for(const c of view.cells)select.add(new Option(`${c.id} · ${fmt(c.reports)} reports${baseline?'':' · '+c.nights+' nights'}`,c.id));
+  for(const c of [...view.cells].sort((a,b)=>a.id.localeCompare(b.id,undefined,{numeric:true})))select.add(new Option(`${areaLabel(c.id)} · ${fmt(c.reports)} reports${baseline?'':' · '+c.nights+' nights'}`,c.id));
   renderMaps();renderSelection();renderTimeline();renderHeatmap();renderScatter();renderTable();renderExactData();
 }
 function renderWidthComparison(){
@@ -105,12 +127,13 @@ function renderBoroughs(){
 }
 function renderSelection(){
   $('cell-select').value=selected;
+  $('find-cell').disabled=false;$('cell-search').value=selected;$('cell-search').removeAttribute('aria-invalid');renderTaskLocations();
   const c=view.cells.find(c=>c.id===selected);
   const reference=view.borough==='MANHATTAN'&&+view.width===500&&view.category==='ALL'&&view.start==='2025-01-01'&&view.end==='2025-12-31';
   for(const [id,cell] of [['example-a','3:-8'],['example-b','1:0']])$(id).setAttribute('aria-pressed',String(reference&&selected===cell));
   $('comparison-scope').textContent=`${view.borough==='ALL'?'All NYC':view.borough} · ${view.start} to ${view.end} · ${view.category} · ${fmt(view.width)} m · ${c?'Selected '+(reference&&selected==='3:-8'?'A':reference&&selected==='1:0'?'B':selected)+': '+fmt(c.reports)+' reports / '+c.nights+' nights':'Select a cell to inspect its timing'}`;
   $('selection-text').replaceChildren();
-  if(c){const strong=document.createElement('strong');strong.textContent=`Cell ${c.id} `;$('selection-text').append(strong,baseline?`${fmt(c.reports)} reports. See individual evenings in the nightly table.`:`${fmt(c.reports)} reports on ${c.nights} of ${view.window_nights} nights (${pct(c.recurrence)}). Busiest night accounts for ${pct(c.peak_share)}.`);}
+  if(c){const strong=document.createElement('strong');strong.textContent=areaLabel(c.id)+': ';$('selection-text').append(strong,baseline?`${fmt(c.reports)} reports. See individual evenings in the nightly table.`:`${fmt(c.reports)} reports on ${c.nights} of ${view.window_nights} nights (${pct(c.recurrence)}). Busiest night accounts for ${pct(c.peak_share)}.`);}
   else $('selection-text').textContent=view.total?'Showing the entire filtered area. Select a cell to inspect its recurrence and timing.':'No retained reports match these filters. Change the category, borough, or date range.';
 }
 function legend(id,color,max,unit,log=false){
@@ -190,6 +213,7 @@ function renderTimeline(){
   $('peak-note').textContent=max?`${selected?'Selected cell':'Entire filtered area'} · Busiest night: ${peak}, ${fmt(max)} reports (${pct(max/(c.reports||view.total))} of total).`:'No retained reports in the selected period.';
 }
 function renderHeatmap(){
+  $('heatmap-selection').textContent=selected?areaLabel(selected)+' · '+fmt(focus().reports)+' reports on '+focus().nights+' nights':'Entire filtered area · click a scatterplot point to inspect one area';
   const {svg,width:W}=chart('heatmap'),c=focus(),m={left:43,right:6,top:8,bottom:30};
   const weekdays=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],hours=['18','19','20','21','22','23','00','01','02','03','04','05'];
   const values=c.hours.map((n,i)=>({w:Math.floor(i/12),h:i%12,n,value:view.weekdays[Math.floor(i/12)]?n/view.weekdays[Math.floor(i/12)]:null}));
@@ -202,7 +226,7 @@ function renderHeatmap(){
   legend('hour-legend',color,max,'reports / matching evening');
 }
 function renderScatter(){
-  const {svg,width:W,height:H}=chart('scatter',390),m={left:55,right:25,top:28,bottom:46},log=$('scatter-scale').value==='log';
+  const {svg,width:W,height:H}=chart('scatter',390),m={left:55,right:25,top:W<450?48:28,bottom:46},log=$('scatter-scale').value==='log';
   const x=(log?d3.scaleSymlog():d3.scaleLinear()).domain([0,d3.max(view.cells,c=>c.reports)||1]).nice().range([m.left,W-m.right]);
   const y=d3.scaleLinear().domain([0,view.window_nights]).range([H-m.bottom,m.top]);
   svg.append('g').attr('transform',`translate(0,${H-m.bottom})`).call(d3.axisBottom(x).ticks(5).tickFormat(d3.format('~s')));
@@ -210,7 +234,7 @@ function renderScatter(){
   svg.append('text').attr('x',m.left).attr('y',12).text('Distinct reporting nights');
   svg.append('text').attr('x',W/2).attr('y',H-2).attr('text-anchor','middle').text('Reports'+(log?' (symlog scale)':''));
   const flagged=new Set(view.population.flagged_ids),p=view.population;
-  if(p.screen_available){svg.append('path').attr('d',`M${x(p.volume_threshold)},${m.top}V${H-m.bottom}M${m.left},${y(p.night_limit)}H${W-m.right}`).attr('fill','none').attr('stroke','#a65b19').attr('stroke-dasharray','5 4').attr('opacity',.8);svg.append('text').attr('x',W-m.right).attr('y',18).attr('text-anchor','end').text(`Screen: ≥ ${d3.format(',.2~f')(p.volume_threshold)} reports; ≤ ${p.night_limit} nights`);}
+  if(p.screen_available){svg.append('path').attr('d',`M${x(p.volume_threshold)},${m.top}V${H-m.bottom}M${m.left},${y(p.night_limit)}H${W-m.right}`).attr('fill','none').attr('stroke','#a65b19').attr('stroke-dasharray','5 4').attr('opacity',.8);svg.append('text').attr('x',W-m.right).attr('y',W<450?32:18).attr('text-anchor','end').text(`Screen: ≥ ${d3.format(',.2~f')(p.volume_threshold)} reports; ≤ ${p.night_limit} nights`);}
   svg.selectAll('.point').data(view.cells).join('path').attr('class','point').attr('transform',c=>`translate(${x(c.reports)},${y(c.nights)})`).attr('d',c=>d3.symbol().type(flagged.has(c.id)?d3.symbolDiamond:d3.symbolCircle).size(c.id===selected?130:flagged.has(c.id)?65:38)()).attr('fill',c=>flagged.has(c.id)?'#a95117':'#307184').attr('fill-opacity',c=>c.id===selected?1:.45).attr('stroke',c=>c.id===selected?'#101820':flagged.has(c.id)?'#66330b':'none').attr('stroke-width',c=>c.id===selected?2.5:1).style('cursor','pointer').on('mousemove',(e,c)=>showTip(e,tipCell(c))).on('mouseleave',hideTip).on('click',(e,c)=>choose(c.id));
   const reference=view.borough==='MANHATTAN'&&+view.width===500&&view.category==='ALL'&&view.start==='2025-01-01'&&view.end==='2025-12-31';
   if(reference)for(const [id,label] of [['3:-8','A'],['1:0','B']]){const c=view.cells.find(c=>c.id===id);if(c)svg.append('text').attr('x',x(c.reports)+10).attr('y',y(c.nights)+4).attr('font-weight',800).style('font-size','16px').text(label);}
@@ -218,7 +242,7 @@ function renderScatter(){
 }
 function renderTable(){
   if(!view)return;const sort=$('sort').value,rows=[...view.cells].sort((a,b)=>b[sort]-a[sort]||b.reports-a.reports).slice(0,10),body=$('ranking');body.replaceChildren();
-  for(const c of rows){const row=document.createElement('tr');row.className=c.id===selected?'selected':'';const name=document.createElement('td'),button=document.createElement('button');button.textContent=c.id;button.setAttribute('aria-label','Inspect cell '+c.id);button.onclick=()=>choose(c.id);name.append(button);row.append(name);for(const value of [fmt(c.reports),`${c.nights} / ${view.window_nights}`,pct(c.peak_share)]){const td=document.createElement('td');td.textContent=value;row.append(td);}body.append(row);}
+  for(const c of rows){const row=document.createElement('tr');row.className=c.id===selected?'selected':'';const name=document.createElement('td'),button=document.createElement('button');button.textContent=areaLabel(c.id);button.setAttribute('aria-label','Inspect '+areaLabel(c.id));button.onclick=()=>choose(c.id);name.append(button);row.append(name);for(const value of [fmt(c.reports),`${c.nights} / ${view.window_nights}`,pct(c.peak_share)]){const td=document.createElement('td');td.textContent=value;row.append(td);}body.append(row);}
   if(!rows.length){const row=body.insertRow();const td=row.insertCell();td.colSpan=4;td.textContent='No retained reports match these filters.';}
 }
 window.addEventListener('resize',()=>{clearTimeout(renderTimer);renderTimer=setTimeout(()=>{if(view)render();},150);});
