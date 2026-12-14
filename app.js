@@ -26,6 +26,7 @@ function findArea(){
 const worker=new Worker('worker.js');
 let meta,view,selected='',request=0,mapTransform=d3.zoomIdentity,syncing=false,benchmark;
 let renderTimer,viewMs=0;
+let mapFrame;
 const tooltip=$('tooltip');
 const filter=()=>({start:$('start').value,end:$('end').value,borough:$('borough').value,category:$('category').value,width:+$('width').value});
 function status(text,error=false){$('status').textContent=text;$('status').className=error?'error':'';}
@@ -74,12 +75,13 @@ $('scale').onchange=renderMaps;
 $('scatter-scale').onchange=renderScatter;
 $('map-metric').onchange=()=>{const nights=$('map-metric').value==='nights';$('volume-article').hidden=nights;$('nights-article').hidden=!nights;renderMaps();};
 $('map-reset').onclick=()=>{mapTransform=d3.zoomIdentity;renderMaps();};
+$('show-selected').onclick=()=>focusSelectedMap(true);
 $('export').onclick=()=>{
   if(!view)return;
   const rows=view.cells.map(c=>({cell:c.id,first_evening:view.start,last_evening:view.end,borough:view.borough,category:view.category,cell_width_m:view.width,reports:c.reports,reporting_nights:c.nights,window_nights:view.window_nights,recurrence_fraction:c.recurrence,busiest_night:c.peak_night,busiest_night_reports:c.peak,busiest_night_share:c.peak_share,volume_p75:view.population.volume_threshold,night_limit:view.population.night_limit,threshold_screen:view.population.flagged_ids.includes(c.id),similar_volume_screen:view.peers.flagged.some(p=>p.cell===c.id)}));
   const blob=new Blob([d3.csvFormat(rows)],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='after-dark-cell-summary.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
-function choose(id){hideTip();selected=id;renderSelection();renderTimeline();renderHeatmap();renderScatter();renderTable();d3.selectAll('.cell').classed('selected',d=>d.id===selected);renderExactData();window.__afterDark.selected=selected;}
+function choose(id){hideTip();selected=id;renderSelection();renderTimeline();renderHeatmap();renderScatter();renderTable();d3.selectAll('.cell').classed('selected',d=>d.id===selected);renderMapSelection();keepSelectionInView();renderExactData();window.__afterDark.selected=selected;}
 function render(){
   $('cell-search-status').textContent='Lookup uses the applied filters above. Enter a grid ID or select a task location.';
   renderWidthComparison();
@@ -129,6 +131,7 @@ function renderSelection(){
   $('cell-select').value=selected;
   $('find-cell').disabled=false;$('cell-search').value=selected;$('cell-search').removeAttribute('aria-invalid');renderTaskLocations();
   const c=view.cells.find(c=>c.id===selected);
+  $('show-selected').disabled=!c;
   $('map-selection').textContent=c?`${areaLabel(c.id)} · ${fmt(c.reports)} reports${baseline?'':' on '+c.nights+' nights'} · outlined on the map`:'Entire filtered area · select a scatterplot point, map area, or grid ID to highlight its location.';
   const reference=view.borough==='MANHATTAN'&&+view.width===500&&view.category==='ALL'&&view.start==='2025-01-01'&&view.end==='2025-12-31';
   for(const [id,cell] of [['example-a','3:-8'],['example-b','1:0']])$(id).setAttribute('aria-pressed',String(reference&&selected===cell));
@@ -155,6 +158,7 @@ function renderMaps(){
   }else bounds=[-6000,8000,-6000,15000];
   const [xmin,xmax,ymin,ymax]=bounds,k=Math.min((W-margin*2)/(xmax-xmin),(H-margin*2)/(ymax-ymin));
   const px=x=>W/2+(x-(xmin+xmax)/2)*k,py=y=>H/2-(y-(ymin+ymax)/2)*k;
+  mapFrame={W,H,px,py};
   const linear=$('scale').value==='linear',maxReports=d3.max(view.cells,c=>c.reports)||1,maxNights=d3.max(view.cells,c=>c.nights)||1;
   const colors=[linear?d3.scaleSequential(d3.interpolateYlOrBr).domain([0,maxReports]):d3.scaleSequential(t=>d3.interpolateYlOrBr(t)).domain([0,Math.log1p(maxReports)]),d3.scaleSequential(d3.interpolateBlues).domain([0,maxNights])];
   const colorVolume=n=>colors[0](linear?n:Math.log1p(n));
@@ -176,7 +180,7 @@ function renderMaps(){
       .append('title').text(tipCell);
     const labels=[['MANHATTAN',-73.966,40.802],['BROOKLYN',-73.95,40.65],['QUEENS',-73.81,40.74],['BRONX',-73.87,40.86],['STATEN ISLAND',-74.15,40.58]];
     for(const [text,lon,lat] of labels){const x=(lon+74)*111320*Math.cos(40.75*Math.PI/180),y=(lat-40.75)*111320;
-      if(x>xmin&&x<xmax&&y>ymin&&y<ymax)world.append('text').attr('x',px(x)).attr('y',py(y)).attr('text-anchor','middle').attr('paint-order','stroke').attr('stroke','#f7f6f1').attr('stroke-width',3).attr('font-weight',700).style('font-size','12px').text(text);
+      if(x>xmin&&x<xmax&&y>ymin&&y<ymax)world.append('text').attr('class','borough-label').attr('x',px(x)).attr('y',py(y)).attr('text-anchor','middle').attr('paint-order','stroke').attr('stroke','#f7f6f1').attr('stroke-width',3/mapTransform.k).attr('font-weight',700).style('font-size',12/mapTransform.k+'px').text(text);
     }
     const bar=1000*k;
     world.append('path').attr('d',`M${px(xmin+700)},${py(ymin+400)}h${bar}`).attr('stroke','#172e3b').attr('stroke-width',2);
@@ -186,10 +190,43 @@ function renderMaps(){
   });
   const zoom=d3.zoom().scaleExtent([1,12]).on('zoom',event=>{
     if(syncing)return;syncing=true;mapTransform=event.transform;
-    for(const svg of svgs){svg.select('.world').attr('transform',mapTransform);svg.property('__zoom',mapTransform);}
-    syncing=false;
+    for(const svg of svgs){svg.select('.world').attr('transform',mapTransform);svg.property('__zoom',mapTransform);svg.selectAll('.borough-label').style('font-size',12/mapTransform.k+'px').attr('stroke-width',3/mapTransform.k);}
+    syncing=false;renderMapSelection();
   });
   svgs.forEach(svg=>svg.call(zoom).call(zoom.transform,mapTransform).on('dblclick.zoom',null));
+  renderMapSelection();
+}
+function selectionCallout(svg,cx,cy,text,W,H,className){
+  const boxWidth=Math.min(W-16,text.length*7.3+24),boxHeight=30;
+  const bx=Math.max(8,Math.min(W-boxWidth-8,cx+24)),by=cy>58?cy-49:Math.min(H-boxHeight-8,cy+23);
+  const g=svg.append('g').attr('class',className).attr('pointer-events','none').attr('aria-hidden','true');
+  const leader=`M${cx},${cy}L${Math.max(bx,Math.min(bx+boxWidth,cx+24))},${by+boxHeight/2}`;
+  g.append('path').attr('d',leader).attr('fill','none').attr('stroke','white').attr('stroke-width',6);
+  g.append('path').attr('d',leader).attr('fill','none').attr('stroke','#102f3d').attr('stroke-width',2);
+  g.append('circle').attr('class','selection-halo').attr('cx',cx).attr('cy',cy).attr('r',11).attr('fill','none').attr('stroke','white').attr('stroke-width',7);
+  g.append('circle').attr('cx',cx).attr('cy',cy).attr('r',10).attr('fill','none').attr('stroke','#102f3d').attr('stroke-width',3);
+  g.append('rect').attr('x',bx).attr('y',by).attr('width',boxWidth).attr('height',boxHeight).attr('rx',5).attr('fill','#102f3d').attr('stroke','white').attr('stroke-width',2);
+  g.append('text').attr('x',bx+12).attr('y',by+20).style('fill','white').style('font-size','13px').attr('font-weight',700).text(text);
+}
+function selectedLabel(){return 'Selected · '+(taskLabel(selected)?'Location '+taskLabel(selected):selected);}
+function renderMapSelection(){
+  if(!mapFrame)return;const c=view.cells.find(c=>c.id===selected),{W,H,px,py}=mapFrame;
+  for(const id of ['volume-map','nights-map']){
+    const svg=d3.select('#'+id);svg.selectAll('.map-selection-callout').remove();if(!c)continue;
+    const [x,y]=mapTransform.apply([px(c.x),py(c.y)]);
+    if(x>=0&&x<=W&&y>=0&&y<=H)selectionCallout(svg,x,y,selectedLabel(),W,H,'map-selection-callout');
+    else svg.append('g').attr('class','map-selection-callout').append('text').attr('x',12).attr('y',H-12).attr('font-weight',700).style('fill','#102f3d').text('Selection off-screen · use Show selected area');
+  }
+}
+function focusSelectedMap(zoomIn=false){
+  const c=view?.cells.find(c=>c.id===selected);if(!c||!mapFrame)return;
+  const {W,H,px,py}=mapFrame,k=zoomIn?Math.max(3,mapTransform.k):mapTransform.k;
+  mapTransform=d3.zoomIdentity.translate(W/2-k*px(c.x),H/2-k*py(c.y)).scale(k);renderMaps();
+}
+function keepSelectionInView(){
+  const c=view?.cells.find(c=>c.id===selected);if(!c||!mapFrame)return;
+  const {W,H,px,py}=mapFrame,[x,y]=mapTransform.apply([px(c.x),py(c.y)]);
+  if(x<20||x>W-20||y<20||y>H-20)focusSelectedMap();
 }
 function chart(id,height=240){const width=$(id).clientWidth||600;const svg=d3.select('#'+id).attr('viewBox',`0 0 ${width} ${height}`);svg.selectAll('*').remove();return{svg,width,height};}
 const focus=()=>view.cells.find(c=>c.id===selected)||view;
@@ -239,6 +276,7 @@ function renderScatter(){
   svg.selectAll('.point').data(view.cells).join('path').attr('class','point').attr('transform',c=>`translate(${x(c.reports)},${y(c.nights)})`).attr('d',c=>d3.symbol().type(flagged.has(c.id)?d3.symbolDiamond:d3.symbolCircle).size(c.id===selected?130:flagged.has(c.id)?65:38)()).attr('fill',c=>flagged.has(c.id)?'#a95117':'#307184').attr('fill-opacity',c=>c.id===selected?1:.45).attr('stroke',c=>c.id===selected?'#101820':flagged.has(c.id)?'#66330b':'none').attr('stroke-width',c=>c.id===selected?2.5:1).style('cursor','pointer').on('mousemove',(e,c)=>showTip(e,tipCell(c))).on('mouseleave',hideTip).on('click',(e,c)=>choose(c.id));
   const reference=view.borough==='MANHATTAN'&&+view.width===500&&view.category==='ALL'&&view.start==='2025-01-01'&&view.end==='2025-12-31';
   if(reference)for(const [id,label] of [['3:-8','A'],['1:0','B']]){const c=view.cells.find(c=>c.id===id);if(c)svg.append('text').attr('x',x(c.reports)+10).attr('y',y(c.nights)+4).attr('font-weight',800).style('font-size','16px').text(label);}
+  const chosen=view.cells.find(c=>c.id===selected);if(chosen)selectionCallout(svg,x(chosen.reports),y(chosen.nights),selectedLabel(),W,H,'scatter-selection-callout');
   if(!view.total)svg.append('text').attr('x',W/2).attr('y',H/2).attr('text-anchor','middle').text('No retained reports');
 }
 function renderTable(){
